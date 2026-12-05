@@ -8,7 +8,8 @@ COPY main.py pipeline.py interfaces.py config.py log_setup.py models.py ./
 COPY ai ./ai
 COPY collectors ./collectors
 COPY db ./db
-COPY services ./services
+COPY notifiers ./notifiers
+COPY renderers ./renderers
 COPY steps ./steps
 RUN pip install --no-cache-dir .
 # One research run, then exit. Schedule the container to repeat it.

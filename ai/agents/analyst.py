@@ -9,7 +9,7 @@ import time
 from typing import Any
 from uuid import UUID
 
-from ai.clients.client import LLMClient
+from ai.clients.base import LLMClient
 from interfaces import CompanyAnalyst, PortfolioSynthesizer
 from models import CompanyAnalysis, CompanyResult, PortfolioReport, ResearchBundle, SourcedClaim
 

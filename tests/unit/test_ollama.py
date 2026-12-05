@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from ai.agents.analyst import CLAIM_SECTIONS, CLAIMS_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
-from ai.clients.client import LLMResponseError
+from ai.clients.base import LLMResponseError
 from ai.clients.ollama import OllamaClient
 from models import CompanySnapshot, ResearchBundle, SourceReference
 

@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from ai.clients.client import StreamLogger
+from ai.clients.streaming import StreamLogger
 
 LOGGER = "test.stream"
 

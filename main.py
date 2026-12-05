@@ -10,7 +10,7 @@ import sys
 
 from ai.agents.analyst import LLMAnalyst
 from ai.clients.anthropic import AnthropicClient
-from ai.clients.client import LLMClient
+from ai.clients.base import LLMClient
 from ai.clients.ollama import OllamaClient
 from collectors.rss import RssNewsCollector
 from collectors.sec import SecFilingsCollector
@@ -20,9 +20,9 @@ from db.repository import PostgresRepository
 from interfaces import DataCollector, ResearchRepository
 from log_setup import configure_logging
 from models import RunStatus
+from notifiers.telegram import TelegramNotifier
 from pipeline import Pipeline
-from services.html_report import HtmlReportRenderer
-from services.telegram import TelegramNotifier
+from renderers.html import HtmlReportRenderer
 from steps.analyze import AnalyzeCompaniesStep
 from steps.base import Step
 from steps.collect import CollectDataStep

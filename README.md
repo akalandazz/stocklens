@@ -19,7 +19,8 @@ ai/
   agents/
     analyst.py          Prompts, output schemas, analysis and synthesis over any LLMClient
   clients/
-    client.py           LLMClient interface every provider implements, StreamLogger
+    base.py             LLMClient interface every provider implements
+    streaming.py        StreamLogger: logs streamed model output as it arrives
     ollama.py           LLMClient for a local Ollama model (streamed)
     anthropic.py        LLMClient for Claude (streamed)
 collectors/
@@ -31,14 +32,15 @@ db/
   tables.py             SQLAlchemy table definitions
   repository.py         PostgreSQL repository
   migrations/           Alembic migrations
-services/
-  html_report.py        HTML renderer
-  telegram.py           Telegram notifier
+renderers/
+  html.py               HtmlReportRenderer: the HTML report
+notifiers/
+  telegram.py           TelegramNotifier: the Telegram message
 interfaces.py           Abstract interfaces the steps depend on
 models.py               Pydantic business contracts
 ```
 
-`Pipeline` runs a fixed list of `Step` objects in order, once. Every step subclasses the abstract `Step` in `steps/base.py` and follows its rules: steps share data only through `RunContext`, take service interfaces (never concrete adapters or `Settings`) in their constructor, record a company's failure as a failed result instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every service inherits an interface from `interfaces.py` (LLM providers from `ai/clients/client.py`), so a missing method fails when the object is created.
+`Pipeline` runs a fixed list of `Step` objects in order, once. Every step subclasses the abstract `Step` in `steps/base.py` and follows its rules: steps share data only through `RunContext`, take service interfaces (never concrete adapters or `Settings`) in their constructor, record a company's failure as a failed result instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every service inherits an interface from `interfaces.py` (LLM providers from `ai/clients/base.py`), so a missing method fails when the object is created.
 
 The analysis model is chosen with `ANALYSIS_PROVIDER`: `ollama` (default) or `anthropic`. Either way `LLMAnalyst` builds the prompts and parses the structured output; the provider is a small `LLMClient`. Data comes from pluggable collectors. Each one implements `DataCollector` (in `interfaces.py`) and returns a `CollectedData` result; `CollectDataStep` receives the list of collectors from `main.build_collectors` and merges their results without knowing what any source is. To add a data source, write a collector and add it to that list. A collector that raises only adds an issue to the company's limitations; a company fails when no collector returned a financial snapshot. Today Yahoo Finance supplies market and statement data (ratios and revenue growth are calculated in Python), and SEC EDGAR filings and configured RSS feeds supply additional evidence. Company and portfolio claims must cite collected source IDs, which are validated before reports are produced. LLM-generated text never supplies financial metric values.
 

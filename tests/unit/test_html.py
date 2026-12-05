@@ -9,7 +9,7 @@ from models import (
     SourcedClaim,
     SourceReference,
 )
-from services.html_report import HtmlReportRenderer, _safe_href
+from renderers.html import HtmlReportRenderer, _safe_href
 
 
 def test_html_report_escapes_claims_and_includes_financial_data(tmp_path) -> None:

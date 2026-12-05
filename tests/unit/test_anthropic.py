@@ -7,7 +7,7 @@ from anthropic import Anthropic, BadRequestError
 
 from ai.agents.analyst import CLAIM_SECTIONS, CLAIMS_SCHEMA, PORTFOLIO_SCHEMA, LLMAnalyst
 from ai.clients.anthropic import FALLBACK_BETA, MAX_TOKENS, AnthropicClient
-from ai.clients.client import LLMResponseError
+from ai.clients.base import LLMResponseError
 from models import CompanySnapshot, ResearchBundle, SourceReference
 
 VALID_ANALYSIS = {

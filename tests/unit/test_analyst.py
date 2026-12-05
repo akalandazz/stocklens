@@ -2,7 +2,7 @@ from typing import Any, ClassVar
 from uuid import uuid4
 
 from ai.agents.analyst import PORTFOLIO_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
-from ai.clients.client import LLMClient
+from ai.clients.base import LLMClient
 from models import CompanyResult
 
 
