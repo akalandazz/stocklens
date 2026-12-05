@@ -1,10 +1,14 @@
 import html
 from datetime import UTC, datetime
 from pathlib import Path
+from string import Template
 from urllib.parse import urlsplit
 
 from interfaces import ReportRenderer
 from models import CompanyResult, PortfolioReport, SourcedClaim
+
+# The page layout and styles. Values are HTML-escaped before they are substituted.
+_PAGE = Template((Path(__file__).parent / "templates" / "report.html").read_text(encoding="utf-8"))
 
 
 def _safe_href(url: str) -> str:
@@ -159,31 +163,14 @@ class HtmlReportRenderer(ReportRenderer):
         comparisons = _claims(report.comparative_assessment)
         caveats = "".join(f"<li>{html.escape(item)}</li>" for item in report.caveats)
         companies = "".join(_company(result) for result in report.companies)
-        page = f"""<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StockLens Research — {report.generated_at:%Y-%m-%d}</title>
-<style>
-body{{font:16px/1.5 system-ui,sans-serif;max-width:1000px;margin:2rem auto;
-padding:0 1rem;color:#17212b}}
-section{{border-top:1px solid #ccd4dc;padding:1rem 0}}
-h1{{font-size:2.25rem;line-height:1.15;margin:0 0 .5rem}}
-h2{{font-size:1.5rem;line-height:1.25}}
-h3{{font-size:1.125rem;margin-top:1.5rem}}
-table{{border-collapse:collapse}}
-th,td{{text-align:left;padding:.3rem .8rem;border-bottom:1px solid #eee}}
-small{{color:#53677a}}.notice{{background:#fff5d6;padding:.8rem}}
-</style></head>
-<body><header><h1>Robotics &amp; Physical AI Research</h1>
-<p>Generated {report.generated_at:%Y-%m-%d %H:%M UTC} · Horizon:
-{html.escape(report.investment_horizon)} years</p>
-<p>Universe: {ticker_list}</p></header>
-<div class="notice">Research for informational purposes only; not investment advice.
-Financial figures are provider-reported and may be incomplete or delayed.
-No fixed-budget allocation is implied.</div>
-<section><h2>Comparative assessment</h2>{comparisons}
-<h3>Coverage and caveats</h3><ul>{caveats}</ul></section>{companies}
-</body></html>"""
+        page = _PAGE.substitute(
+            report_date=f"{report.generated_at:%Y-%m-%d}",
+            generated_at=f"{report.generated_at:%Y-%m-%d %H:%M UTC}",
+            investment_horizon=html.escape(report.investment_horizon),
+            ticker_list=ticker_list,
+            comparisons=comparisons,
+            caveats=caveats,
+            companies=companies,
+        )
         path.write_text(page, encoding="utf-8")
         return str(path.resolve())

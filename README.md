@@ -34,6 +34,7 @@ db/
   migrations/           Alembic migrations
 renderers/
   html.py               HtmlReportRenderer: the HTML report
+  templates/report.html Page layout and styles
 notifiers/
   telegram.py           TelegramNotifier: the Telegram message
 interfaces.py           Abstract interfaces the steps depend on
