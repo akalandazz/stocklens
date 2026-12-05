@@ -123,7 +123,7 @@ discovery:
       - name: healthcare_technology
         industries: []
         description_keywords: [digital health, software, telehealth, analytics, robotic, artificial intelligence, AI, genomic, sequencing, platform]
-        include_symbols: [JNJ, UNH, MRNA, HCA, PFE]
+        include_symbols: [JNJ, MRNA, HCA, PFE]
 
   # Hard eligibility filters: failing one rejects the company, with the reason stored.
   filters:
