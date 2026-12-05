@@ -71,3 +71,91 @@ app:
 
   logging:
     level: INFO
+
+# --------------------------------------------------
+# Growth stock discovery (python main.py discover)
+# Strategy: balanced growth, 1-3 year horizon. Screening output only,
+# not investment advice. Ratios are fractions: 0.10 means 10%.
+# Needs FMP_API_KEY in .env and a real SEC User-Agent (data.sources.sec.user_agent).
+# --------------------------------------------------
+discovery:
+  providers:
+    fundamentals: fmp      # universe, profiles, market data and statements
+    verification: sec      # sec | none: cross-check annual revenue and filing dates
+    fmp:
+      base_url: https://financialmodelingprep.com/stable
+
+  universe:
+    exchanges: [NYSE, NASDAQ]
+    # Largest companies (by market cap) kept per theme before filtering.
+    max_companies_per_theme: 25
+    # industries/sectors use FMP's names. When description_keywords is set, a listed
+    # company stays in the theme only if its description mentions one of them.
+    # include_symbols are always added to the theme.
+    themes:
+      - name: ai_semiconductors
+        industries: [Semiconductors, Computer Hardware, "Hardware, Equipment & Parts", Communication Equipment]
+        description_keywords: [semiconductor, semiconductors, artificial intelligence, AI, data center, data centers, GPU, GPUs, accelerated computing, networking, chips]
+        include_symbols: []
+      - name: robotics_automation
+        industries: [Industrial - Machinery, Electrical Equipment & Parts, Medical - Instruments & Supplies, Computer Hardware]
+        description_keywords: [robot, robots, robotic, robotics, automation, autonomous, machine vision, motion control]
+        include_symbols: []
+      - name: cybersecurity
+        industries: [Software - Infrastructure, Software - Application, Information Technology Services]
+        description_keywords: [cybersecurity, security, zero trust, identity, threat, endpoint protection, firewall]
+        include_symbols: []
+      - name: cloud_enterprise_software
+        industries: [Software - Infrastructure, Software - Application]
+        description_keywords: [cloud, SaaS, software-as-a-service, subscription, enterprise software]
+        include_symbols: []
+      - name: healthcare_technology
+        industries: [Medical - Healthcare Information Services, Medical - Devices, Medical - Instruments & Supplies, Medical - Diagnostics & Research]
+        description_keywords: [digital health, software, telehealth, analytics, robotic, artificial intelligence, AI, genomic, sequencing, platform]
+        include_symbols: []
+      - name: energy_infrastructure
+        industries: [Renewable Utilities, Solar, Electrical Equipment & Parts, Engineering & Construction, Regulated Electric, Independent Power Producers]
+        description_keywords: [grid, power, energy storage, transmission, solar, renewable, electrification, nuclear, data center, data centers]
+        include_symbols: []
+
+  # Hard eligibility filters: failing one rejects the company, with the reason stored.
+  filters:
+    min_market_cap_usd: 300000000
+    min_avg_dollar_volume_usd: 1000000
+    min_history_years: 3
+    max_filing_age_days: 200
+
+  # Soft growth preferences: recorded per company, never a reason to reject.
+  # Negative earnings or free cash flow are never rejected.
+  preferences:
+    revenue_yoy_min: 0.10
+    revenue_cagr_min: 0.10
+    max_dilution: 0.05
+    max_net_debt_to_ebitda: 3.0
+
+  collection:
+    annual_periods: 5        # 4 are needed for a 3-year CAGR
+    quarterly_periods: 8
+    # Most eligible companies (largest first) whose statements are fetched per run.
+    batch_size: 40
+
+  normalization:
+    acquisition_revenue_ratio: 0.10   # acquisition spend above this share of revenue is flagged
+    verification_tolerance: 0.02      # largest accepted revenue difference vs SEC
+
+  # Growth score: 100 points. Weights must sum to 100. Changing the thresholds in
+  # discovery/scoring.py needs a new SCORING_VERSION; changing these values changes the
+  # run's config fingerprint.
+  scoring:
+    percentile_weight: 0.4    # share of each component from the peer (theme) percentile
+    min_peer_group_size: 5    # smaller theme groups use absolute thresholds only
+    min_coverage: 0.70        # minimum weighted data coverage to be scored
+    weights:
+      revenue_growth: 20
+      acceleration: 10
+      earnings: 15
+      profitability: 15
+      fcf: 15
+      financial_health: 15
+      dilution: 5
+      consistency: 5

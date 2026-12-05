@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from functools import cached_property
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -12,6 +13,8 @@ from pydantic_settings import (
     YamlConfigSettingsSource,
 )
 
+from discovery.models import Theme
+
 # Non-secret settings live in this YAML file; STOCKLENS_CONFIG points to another one.
 CONFIG_PATH_ENV = "STOCKLENS_CONFIG"
 DEFAULT_CONFIG_PATH = "config.yml"
@@ -21,10 +24,22 @@ SECRET_FIELDS = frozenset(
         "database_url",
         "anthropic_api_key",
         "deepseek_api_key",
+        "fmp_api_key",
         "telegram_bot_token",
         "telegram_chat_id",
     }
 )
+# Growth-score component -> its weight field (discovery.scoring.GROWTH_COMPONENTS order).
+DISCOVERY_WEIGHT_FIELDS = {
+    "revenue_growth": "discovery_weight_revenue_growth",
+    "acceleration": "discovery_weight_acceleration",
+    "earnings": "discovery_weight_earnings",
+    "profitability": "discovery_weight_profitability",
+    "fcf": "discovery_weight_fcf",
+    "financial_health": "discovery_weight_financial_health",
+    "dilution": "discovery_weight_dilution",
+    "consistency": "discovery_weight_consistency",
+}
 
 
 def _comma_list(value: Any) -> Any:
@@ -60,6 +75,34 @@ YAML_PATHS: dict[tuple[str, ...], str] = {
     ("data", "freshness", "market_data_stale_hours"): "market_data_stale_hours",
     ("app", "output", "report_dir"): "report_dir",
     ("app", "logging", "level"): "log_level",
+    ("discovery", "providers", "fundamentals"): "discovery_fundamentals_provider",
+    ("discovery", "providers", "verification"): "discovery_verification_provider",
+    ("discovery", "providers", "fmp", "base_url"): "fmp_base_url",
+    ("discovery", "universe", "exchanges"): "discovery_exchanges",
+    ("discovery", "universe", "max_companies_per_theme"): "discovery_max_companies_per_theme",
+    ("discovery", "universe", "themes"): "discovery_themes",
+    ("discovery", "filters", "min_market_cap_usd"): "discovery_min_market_cap_usd",
+    ("discovery", "filters", "min_avg_dollar_volume_usd"): "discovery_min_avg_dollar_volume_usd",
+    ("discovery", "filters", "min_history_years"): "discovery_min_history_years",
+    ("discovery", "filters", "max_filing_age_days"): "discovery_max_filing_age_days",
+    ("discovery", "preferences", "revenue_yoy_min"): "discovery_revenue_yoy_min",
+    ("discovery", "preferences", "revenue_cagr_min"): "discovery_revenue_cagr_min",
+    ("discovery", "preferences", "max_dilution"): "discovery_max_dilution",
+    ("discovery", "preferences", "max_net_debt_to_ebitda"): "discovery_max_net_debt_to_ebitda",
+    ("discovery", "collection", "annual_periods"): "discovery_annual_periods",
+    ("discovery", "collection", "quarterly_periods"): "discovery_quarterly_periods",
+    ("discovery", "collection", "batch_size"): "discovery_batch_size",
+    ("discovery", "normalization", "acquisition_revenue_ratio"): (
+        "discovery_acquisition_revenue_ratio"
+    ),
+    ("discovery", "normalization", "verification_tolerance"): "discovery_verification_tolerance",
+    ("discovery", "scoring", "percentile_weight"): "discovery_percentile_weight",
+    ("discovery", "scoring", "min_peer_group_size"): "discovery_min_peer_group_size",
+    ("discovery", "scoring", "min_coverage"): "discovery_min_coverage",
+    **{
+        ("discovery", "scoring", "weights", component): field
+        for component, field in DISCOVERY_WEIGHT_FIELDS.items()
+    },
 }
 # A YAML key with one of these names is a secret, wherever it is nested.
 _SECRET_KEY_NAMES = SECRET_FIELDS | {"api_key", "bot_token", "token", "chat_id", "password"}
@@ -135,6 +178,40 @@ class Settings(BaseSettings):
     report_dir: str = "reports"
     log_level: str = "INFO"
 
+    # Growth stock discovery (python main.py discover). Ratios are fractions: 0.1 means 10%.
+    # Required only for the discover command.
+    fmp_api_key: SecretStr | None = None
+    fmp_base_url: str = "https://financialmodelingprep.com/stable"
+    discovery_fundamentals_provider: Literal["fmp"] = "fmp"
+    discovery_verification_provider: Literal["sec", "none"] = "sec"
+    discovery_exchanges: Annotated[list[str], NoDecode] = ["NYSE", "NASDAQ"]
+    discovery_themes: list[Theme] = []
+    discovery_max_companies_per_theme: int = Field(default=25, ge=1)
+    discovery_min_market_cap_usd: Decimal = Field(default=Decimal("300000000"), ge=0)
+    discovery_min_avg_dollar_volume_usd: Decimal = Field(default=Decimal("1000000"), ge=0)
+    discovery_min_history_years: int = Field(default=3, ge=1, le=10)
+    discovery_max_filing_age_days: int = Field(default=200, ge=1)
+    discovery_revenue_yoy_min: Decimal = Decimal("0.10")
+    discovery_revenue_cagr_min: Decimal = Decimal("0.10")
+    discovery_max_dilution: Decimal = Field(default=Decimal("0.05"), ge=0)
+    discovery_max_net_debt_to_ebitda: Decimal = Field(default=Decimal("3"), gt=0)
+    discovery_annual_periods: int = Field(default=5, ge=3, le=20)
+    discovery_quarterly_periods: int = Field(default=8, ge=0, le=40)
+    discovery_batch_size: int = Field(default=40, ge=1)
+    discovery_acquisition_revenue_ratio: Decimal = Field(default=Decimal("0.10"), gt=0)
+    discovery_verification_tolerance: Decimal = Field(default=Decimal("0.02"), gt=0)
+    discovery_percentile_weight: Decimal = Field(default=Decimal("0.4"), ge=0, le=1)
+    discovery_min_peer_group_size: int = Field(default=5, ge=2)
+    discovery_min_coverage: Decimal = Field(default=Decimal("0.70"), gt=0, le=1)
+    discovery_weight_revenue_growth: int = Field(default=20, ge=0)
+    discovery_weight_acceleration: int = Field(default=10, ge=0)
+    discovery_weight_earnings: int = Field(default=15, ge=0)
+    discovery_weight_profitability: int = Field(default=15, ge=0)
+    discovery_weight_fcf: int = Field(default=15, ge=0)
+    discovery_weight_financial_health: int = Field(default=15, ge=0)
+    discovery_weight_dilution: int = Field(default=5, ge=0)
+    discovery_weight_consistency: int = Field(default=5, ge=0)
+
     @classmethod
     def settings_customise_sources(
         cls,
@@ -152,16 +229,29 @@ class Settings(BaseSettings):
             file_secret_settings,
         )
 
-    @field_validator("tickers", "rss_feeds", mode="before")
+    @field_validator("tickers", "rss_feeds", "discovery_exchanges", mode="before")
     @classmethod
     def split_comma_list(cls, value):
         # Env vars give "A,B"; YAML gives a list.
         return _comma_list(value)
 
-    @field_validator("anthropic_api_key", "deepseek_api_key", "telegram_bot_token", mode="before")
+    @field_validator(
+        "anthropic_api_key", "deepseek_api_key", "fmp_api_key", "telegram_bot_token", mode="before"
+    )
     @classmethod
     def empty_secret_is_unset(cls, value):
         return value or None
+
+    @model_validator(mode="after")
+    def check_discovery_weights(self) -> "Settings":
+        total = sum(self.discovery_weights.values())
+        if total != 100:
+            raise ValueError(f"discovery.scoring.weights must sum to 100, not {total}")
+        return self
+
+    @property
+    def discovery_weights(self) -> dict[str, int]:
+        return {component: getattr(self, f) for component, f in DISCOVERY_WEIGHT_FIELDS.items()}
 
     @model_validator(mode="after")
     def check_credentials(self) -> "Settings":

@@ -28,7 +28,19 @@ stocklens-research = "main:main"
 
 [tool.setuptools]
 py-modules = ["main", "pipeline", "interfaces", "config", "log_setup", "models"]
-packages = ["ai", "ai.agents", "ai.clients", "collectors", "db", "notifiers", "renderers", "steps"]
+packages = [
+    "ai",
+    "ai.agents",
+    "ai.clients",
+    "collectors",
+    "db",
+    "discovery",
+    "discovery.steps",
+    "notifiers",
+    "providers",
+    "renderers",
+    "steps",
+]
 
 [tool.setuptools.package-data]
 renderers = ["templates/*.html"]

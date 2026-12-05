@@ -8,7 +8,9 @@ COPY main.py pipeline.py interfaces.py config.py log_setup.py models.py ./
 COPY ai ./ai
 COPY collectors ./collectors
 COPY db ./db
+COPY discovery ./discovery
 COPY notifiers ./notifiers
+COPY providers ./providers
 COPY renderers ./renderers
 COPY steps ./steps
 RUN pip install --no-cache-dir .

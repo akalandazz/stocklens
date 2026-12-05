@@ -1,13 +1,13 @@
 # StockLens Research
 
-A source-grounded research pipeline for configurable robotics and Physical AI equities. It produces a self-contained HTML report and an optional Telegram notification. It is an informational research tool, not investment advice or an automated trading system.
+A source-grounded research pipeline for configurable robotics and Physical AI equities. It produces a self-contained HTML report and an optional Telegram notification. A separate, deterministic growth stock discovery screen (`python main.py discover`) finds and scores NYSE/NASDAQ growth companies by theme. Both are informational research tools, not investment advice or an automated trading system.
 
 ## Architecture
 
 Contributors and coding agents: the rules for changing this code are in [AGENTS.md](AGENTS.md).
 
 ```text
-main.py                Entry point: builds the pipeline from settings, runs it once
+main.py                Entry point: `python main.py [research|discover]`, one run, then exit
 pipeline.py            Pipeline: runs the steps in order and records the run
 steps/
   base.py               Step contract (abstract Step + RunContext) and its rules
@@ -42,6 +42,20 @@ notifiers/
   telegram.py           TelegramNotifier: the Telegram message
 interfaces.py           Abstract interfaces the steps depend on
 models.py               Pydantic business contracts
+discovery/              Growth stock discovery (independent of the research pipeline)
+  models.py             Decimal domain models with provenance
+  interfaces.py         Ports: universe, market data, financial data, repository
+  normalize.py          Dedup, split and acquisition flags, SEC verification
+  metrics.py            Deterministic growth, margin, cash flow and balance sheet metrics
+  screening.py          Theme matching, hard filters, soft growth preferences
+  scoring.py            100-point growth score, separate quality score, screening ranks
+  pipeline.py           DiscoveryPipeline: runs the nine discovery steps once
+  steps/                One module per step (discover ... persist)
+providers/
+  common.py             One GET with timeout; keeps API keys out of errors and provenance
+  fmp.py                FmpClient: screener, profiles, market data, statements
+  sec_edgar.py          SecEdgarClient: annual 10-K figures for verification
+db/discovery_repository.py  PostgreSQL repository for discovery runs
 ```
 
 `Pipeline` runs a fixed list of `Step` objects in order, once. Every step subclasses the abstract `Step` in `steps/base.py` and follows its rules: steps share data only through `RunContext`, take service interfaces (never concrete adapters or `Settings`) in their constructor, record a company's failure as a failed result instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every service inherits an interface from `interfaces.py` (LLM providers from `ai/clients/base.py`), so a missing method fails when the object is created.
@@ -67,13 +81,27 @@ For local development, create a Python 3.11+ virtual environment, install `pip i
 
 ## Configuration
 
-Secrets live only in `.env` (see `.env.example`): `DATABASE_URL`, `POSTGRES_PASSWORD`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Every other setting lives in the committed `config.yml`, grouped into `ai`, `research`, `data` and `app` sections; a run refuses to start if that file contains a secret or an unknown key. Set `STOCKLENS_CONFIG` to use another YAML file. Priority is: environment variables > `.env` > `config.yml` > built-in defaults, so an environment variable overrides the file for one run (for example `ANALYSIS_PROVIDER=ollama` or `TICKERS=NVDA,ABB`, comma-separated; the names are listed in `config.py` `YAML_PATHS`); docker compose uses this for `DATABASE_URL` and `OLLAMA_BASE_URL`. `data.sources.rss.feeds` is a list of RSS/Atom URLs. Those feeds are filtered for ticker mentions and old articles are excluded using `data.collection.news_max_age_days`. SEC EDGAR requests use the configured `data.sources.sec.user_agent` (set `SEC_USER_AGENT` in `.env` to keep your address out of the committed file). All HTTP requests have timeouts. Requests are not retried: a failed feed, filing lookup or company is recorded in the report, and the next scheduled run tries again. (The Anthropic SDK still retries connection errors, 429s and 5xx responses itself.)
+Secrets live only in `.env` (see `.env.example`): `DATABASE_URL`, `POSTGRES_PASSWORD`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `FMP_API_KEY`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Every other setting lives in the committed `config.yml`, grouped into `ai`, `research`, `data`, `discovery` and `app` sections; a run refuses to start if that file contains a secret or an unknown key. Set `STOCKLENS_CONFIG` to use another YAML file. Priority is: environment variables > `.env` > `config.yml` > built-in defaults, so an environment variable overrides the file for one run (for example `ANALYSIS_PROVIDER=ollama` or `TICKERS=NVDA,ABB`, comma-separated; the names are listed in `config.py` `YAML_PATHS`); docker compose uses this for `DATABASE_URL` and `OLLAMA_BASE_URL`. `data.sources.rss.feeds` is a list of RSS/Atom URLs. Those feeds are filtered for ticker mentions and old articles are excluded using `data.collection.news_max_age_days`. SEC EDGAR requests use the configured `data.sources.sec.user_agent` (set `SEC_USER_AGENT` in `.env` to keep your address out of the committed file). All HTTP requests have timeouts. Requests are not retried: a failed feed, filing lookup or company is recorded in the report, and the next scheduled run tries again. (The Anthropic SDK still retries connection errors, 429s and 5xx responses itself.)
 
 `data.freshness.stale_data_hours` compares the latest financial-statement period returned by the provider with the current UTC time. The default 4,320 hours is 180 days; financial statements are naturally less frequent than market quotes. `data.freshness.market_data_stale_hours` separately flags quotes older than 72 hours. Provider-reported period dates, currency, and missing values are retained in each company snapshot.
 
+## Growth stock discovery
+
+`python main.py discover` (or `docker compose run --rm discover`) runs one discovery screen and exits; exit code 1 means the run failed. It shares nothing with the research pipeline except the database. The nine steps are: discover companies per theme (FMP company screener), filter the universe (exchange, market cap, average dollar volume, theme match), collect fundamentals (FMP statements, SEC EDGAR verification), normalize them, calculate growth metrics, screen, score, rank and persist.
+
+- Every number comes from provider data and is calculated in Python with `Decimal`; missing values stay missing. No LLM is involved.
+- Hard filters (`discovery.filters`) reject a company and store the reason. Soft preferences (`discovery.preferences`) are recorded per company but never reject it; negative earnings or free cash flow are not rejected.
+- The growth score (0–100) has eight components: revenue growth 20, acceleration 10, earnings 15, profitability 15, free cash flow 15, financial health 15, dilution 5, consistency 5. Each blends an absolute threshold with the company's percentile in its theme (when the theme has at least `min_peer_group_size` scored peers). A company is scored only with at least `min_coverage` weighted data coverage, including revenue growth and financial health; otherwise it is stored as unscored with the reason. A separate quality score uses profitability, free cash flow and financial health. There is no valuation score yet.
+- Each run stores its full configuration, a config fingerprint and the scoring version (`growth-v1`), so scores from different configurations are not mistaken for comparable ones. Ranks are a screening order for further research, not recommendations.
+- One company failing (provider error, bad data) is recorded on that company and the run continues as partial.
+
+Set `FMP_API_KEY` in `.env` and a real contact address in `SEC_USER_AGENT` (or set `discovery.providers.verification: none`). Themes, filters and weights live under `discovery` in `config.yml`; weights must sum to 100. Theme industries and sectors use FMP's names. To run it daily, schedule `docker compose run --rm discover` with cron or Windows Task Scheduler.
+
+Limitations: the FMP free plan allows about 250 requests a day, and quarterly statements may need a paid plan (without them, acceleration falls back to annual data and trailing-twelve-month growth is unavailable). A run makes one screener request per theme industry (or sector), one profile request per discovered company and up to six statement requests per eligible company; `discovery.collection.batch_size` caps the companies fetched. SEC verification covers annual revenue only and depends on which XBRL tags a company uses. Theme matching by industry and keyword produces false positives and misses. Stock splits are inferred from diluted share counts, and acquisitions are flagged but organic growth is not estimated. Requests are not cached or retried.
+
 ## Persistence and operations
 
-Alembic stores pipeline runs, company snapshots, source references, analysis results, and historical portfolio report payloads in PostgreSQL. The generated HTML is stored under `app.output.report_dir`; Telegram messages contain the report path and run coverage. The HTML report is local to the configured report volume—publish that directory through an authenticated file service if recipients need remote access.
+Alembic stores pipeline runs, company snapshots, source references, analysis results, and historical portfolio report payloads in PostgreSQL. Discovery runs are stored separately (`discovery_*` tables): runs with their configuration, companies, candidates with status and rejection reasons, themes, financial periods with provenance, metrics, and score components. The generated HTML is stored under `app.output.report_dir`; Telegram messages contain the report path and run coverage. The HTML report is local to the configured report volume—publish that directory through an authenticated file service if recipients need remote access.
 
 Use an isolated database for integration tests:
 

@@ -34,6 +34,21 @@ services:
       - ./config.yml:/app/config.yml:ro
     # One run per start; schedule `docker compose run --rm research` for repeated runs.
     restart: "no"
+  discover:
+    build: .
+    # Started only on request: `docker compose run --rm discover`.
+    profiles: ["discover"]
+    # Secrets only (FMP_API_KEY); everything else comes from config.yml.
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://stocklens:${POSTGRES_PASSWORD:-stocklens}@db:5432/stocklens
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./config.yml:/app/config.yml:ro
+    command: ["sh", "-c", "alembic upgrade head && python main.py discover"]
+    restart: "no"
 
 volumes:
   postgres_data:

@@ -12,6 +12,11 @@ analysis → validate it → build a portfolio comparison → render an HTML rep
 everything in PostgreSQL → optionally notify Telegram. Then the process exits. Repetition is
 scheduled outside the app (cron, container scheduler).
 
+`python main.py discover` is a second, independent run type: the **growth stock discovery
+engine** (`discovery/`, `providers/`, `db/discovery_repository.py`). It screens NYSE/NASDAQ
+companies by theme and scores them deterministically. It shares nothing with the research
+pipeline except the database and `main.py`; see section 3.1.
+
 It is **informational research, not investment advice and not a trading system**.
 
 ## 2. Never do this
@@ -122,6 +127,33 @@ completed; **PARTIAL** if any ticker failed or `ctx.issues` is non-empty; otherw
 
 Synthesis failure is handled inside its step: the report is still built without a comparative
 assessment and the failure goes into `ctx.issues` and the caveats.
+
+### 3.1 Growth stock discovery (`python main.py discover`)
+
+Same style, separate code: `discovery/models.py` (Decimal models with `Provenance`),
+`discovery/interfaces.py` (ports: `CompanyUniverseProvider`, `MarketDataProvider`,
+`FinancialDataProvider`, `DiscoveryRepository`), pure logic in `discovery/normalize.py`,
+`metrics.py`, `screening.py`, `scoring.py`, and `DiscoveryStep`s in `discovery/steps/` sharing
+data only through `DiscoveryContext`. Adapters: `providers/fmp.py` (universe, market data,
+statements), `providers/sec_edgar.py` (verification), `db/discovery_repository.py`. Wired in
+`main.build_discovery_pipeline`. Steps: discover companies → filter universe → collect
+fundamentals → normalize → growth metrics → screen → score → rank → persist.
+
+- `discovery/` never imports `steps/`, `pipeline.py`, `interfaces.py` or the research
+  adapters, and the research code never imports `discovery/`. Shared: `models.RunStatus` and
+  `models.ResearchModel` only.
+- No LLM, no network in the pure modules. Every number is a `Decimal` computed from provider
+  data; a missing value stays `None` and lowers coverage instead of being guessed.
+- Hard filters reject with a stored `RejectionReason`; soft preferences are recorded and never
+  reject. Losses and negative free cash flow are never a rejection reason.
+- A per-company failure goes through `discovery/steps/common.py::record_candidate_failure`.
+- Changing a scoring threshold or formula in `discovery/scoring.py` needs a new
+  `SCORING_VERSION`. Weights and other settings live in `config.yml` and are fingerprinted
+  per run.
+- Ranks are a screening order. Never call them buy/sell signals, add price targets or a
+  portfolio allocation (rule 1).
+- Provider clients keep API keys out of URLs in errors and provenance
+  (`providers/common.py::get_json`) and make exactly one request per call (rule 8).
 
 ## 4. Rules to follow
 
@@ -235,6 +267,13 @@ Each recipe lists everything that must change together.
 1. `models.py` → `db/tables.py` → new Alembic migration → `db/repository.py` →
    `renderers/html.py` (if shown) → `tests/unit/fakes.py` → tests.
 
+**Add a discovery data provider**
+1. `providers/<name>.py`: implements the needed ports from `discovery/interfaces.py`, uses
+   `providers/common.py::get_json`, returns `Decimal`s via `to_decimal` and sets `Provenance`.
+2. Settings (see "Add a setting"), wiring in `main.build_discovery_pipeline`.
+3. Tests in `tests/unit/test_<name>.py` with `httpx.MockTransport`, including a test that the
+   API key never appears in errors or provenance.
+
 **Add a module or package**
 1. `pyproject.toml` (`py-modules` / `packages`), `Dockerfile` `COPY` lines, and the
    architecture tree in `README.md`.
@@ -259,7 +298,8 @@ pytest tests/unit/test_steps.py::test_name    # one test
 ruff check .
 ruff format .
 alembic upgrade head                          # needs DATABASE_URL
-python main.py                                # one run; exit code 1 if FAILED
+python main.py                                # one research run; exit code 1 if FAILED
+python main.py discover                       # one growth discovery run (needs FMP_API_KEY)
 docker compose up --build -d                  # Postgres + one run in a container
 ```
 
