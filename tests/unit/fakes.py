@@ -7,6 +7,7 @@ from uuid import UUID
 
 from discovery.interfaces import (
     CompanyUniverseProvider,
+    DiscoveryNotifier,
     DiscoveryRepository,
     FinancialDataProvider,
     MarketDataProvider,
@@ -15,6 +16,7 @@ from discovery.models import (
     Candidate,
     CompanyListing,
     CompanyProfile,
+    DiscoveryDigest,
     DiscoveryRun,
     FinancialPeriod,
     FinancialStatements,
@@ -372,3 +374,14 @@ class FakeDiscoveryRepository(DiscoveryRepository):
         if candidate.symbol in self._failing_symbols:
             raise RuntimeError("database unavailable")
         self.candidates.append(candidate.model_copy(deep=True))
+
+
+class FakeDiscoveryNotifier(DiscoveryNotifier):
+    def __init__(self, error: Exception | None = None) -> None:
+        self.digests: list[DiscoveryDigest] = []
+        self._error = error
+
+    def send_digest(self, digest: DiscoveryDigest) -> None:
+        if self._error is not None:
+            raise self._error
+        self.digests.append(digest)

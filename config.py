@@ -99,6 +99,7 @@ YAML_PATHS: dict[tuple[str, ...], str] = {
     ("discovery", "scoring", "percentile_weight"): "discovery_percentile_weight",
     ("discovery", "scoring", "min_peer_group_size"): "discovery_min_peer_group_size",
     ("discovery", "scoring", "min_coverage"): "discovery_min_coverage",
+    ("discovery", "notify", "top_n"): "discovery_notify_top_n",
     **{
         ("discovery", "scoring", "weights", component): field
         for component, field in DISCOVERY_WEIGHT_FIELDS.items()
@@ -211,6 +212,7 @@ class Settings(BaseSettings):
     discovery_weight_financial_health: int = Field(default=15, ge=0)
     discovery_weight_dilution: int = Field(default=5, ge=0)
     discovery_weight_consistency: int = Field(default=5, ge=0)
+    discovery_notify_top_n: int = Field(default=10, ge=1, le=50)
 
     @classmethod
     def settings_customise_sources(

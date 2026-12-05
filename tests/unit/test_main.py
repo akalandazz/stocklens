@@ -69,6 +69,21 @@ def test_discovery_pipeline_runs_its_nine_steps_in_order() -> None:
     ]
 
 
+def test_discovery_notify_step_is_added_last_only_when_telegram_is_configured() -> None:
+    settings = _discovery_settings(telegram_bot_token="token", telegram_chat_id="chat")
+    pipeline = build_discovery_pipeline(settings, FakeDiscoveryRepository())
+
+    assert [step.name for step in pipeline._steps][-2:] == ["persist_results", "notify"]
+
+
+def test_the_notify_setting_is_not_part_of_the_discovery_run_config() -> None:
+    def run_config(top_n: int) -> dict:
+        settings = _discovery_settings(discovery_notify_top_n=top_n)
+        return build_discovery_pipeline(settings, FakeDiscoveryRepository())._run_config
+
+    assert run_config(5) == run_config(20)
+
+
 def test_discovery_needs_an_fmp_api_key() -> None:
     with pytest.raises(ValueError, match="FMP_API_KEY"):
         build_discovery_pipeline(_discovery_settings(fmp_api_key=None), FakeDiscoveryRepository())

@@ -168,3 +168,7 @@ discovery:
       financial_health: 15
       dilution: 5
       consistency: 5
+
+  # Telegram digest, sent when TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set.
+  notify:
+    top_n: 10                 # ranked candidates listed in the message (1-50)

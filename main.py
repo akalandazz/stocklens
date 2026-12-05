@@ -25,6 +25,7 @@ from discovery.steps.discover import DiscoverCompaniesStep
 from discovery.steps.filter_universe import FilterUniverseStep
 from discovery.steps.metrics import CalculateGrowthMetricsStep
 from discovery.steps.normalize import NormalizeFinancialsStep
+from discovery.steps.notify import NotifyDiscoveryStep
 from discovery.steps.persist import PersistResultsStep
 from discovery.steps.rank import RankCandidatesStep
 from discovery.steps.score import ScoreCandidatesStep
@@ -198,16 +199,29 @@ def build_discovery_pipeline(
         RankCandidatesStep(),
         PersistResultsStep(repository),
     ]
+    if settings.telegram_bot_token and settings.telegram_chat_id:
+        steps.append(
+            NotifyDiscoveryStep(
+                TelegramNotifier(
+                    bot_token=settings.telegram_bot_token.get_secret_value(),
+                    chat_id=settings.telegram_chat_id,
+                    timeout_seconds=settings.request_timeout_seconds,
+                ),
+                top_n=settings.discovery_notify_top_n,
+            )
+        )
     return DiscoveryPipeline(steps, repository, run_config=_discovery_run_config(settings))
 
 
 def _discovery_run_config(settings: Settings) -> dict[str, Any]:
     """Every setting that shapes a discovery result, stored with the run and fingerprinted so
-    scores from different configurations are never mistaken for comparable ones."""
+    scores from different configurations are never mistaken for comparable ones. The notify
+    setting only shapes the message, not a result, so it is left out."""
     fields = [
         name
         for name in Settings.model_fields
-        if name.startswith("discovery_") and name != "discovery_themes"
+        if name.startswith("discovery_")
+        and name not in ("discovery_themes", "discovery_notify_top_n")
     ]
     config: dict[str, Any] = {name: str(getattr(settings, name)) for name in sorted(fields)}
     config["discovery_themes"] = [

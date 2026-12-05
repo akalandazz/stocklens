@@ -299,3 +299,29 @@ class DiscoveryRun(ResearchModel):
     config_fingerprint: str
     config: dict[str, Any] = Field(default_factory=dict)
     summary: dict[str, Any] = Field(default_factory=dict)
+
+
+class DigestEntry(ResearchModel):
+    """One ranked candidate in the run digest. Numbers come from the scoring, never from text."""
+
+    rank: int = Field(ge=1)
+    symbol: str
+    name: str | None = None
+    theme: str | None = None
+    growth_score: Decimal | None = None
+    coverage: Decimal | None = None
+
+
+class DiscoveryDigest(ResearchModel):
+    """A short summary of one discovery run, sent to a notifier. Ranks are a screening order
+    for further research, not a recommendation."""
+
+    run_id: UUID
+    started_at: datetime
+    scoring_version: str
+    discovered: int = Field(ge=0)
+    by_status: dict[str, int] = Field(default_factory=dict)
+    top_ranked: list[DigestEntry] = Field(default_factory=list)
+    ranked_total: int = Field(ge=0)
+    failed_symbols: list[str] = Field(default_factory=list)
+    issue_count: int = Field(ge=0)

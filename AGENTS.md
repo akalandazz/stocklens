@@ -163,10 +163,12 @@ assessment and the failure goes into `ctx.issues` and the caveats.
 ### 3.1 Growth stock discovery (`python main.py discover`)
 
 Same style and rules as research (table above). Ports: `CompanyUniverseProvider`,
-`MarketDataProvider`, `FinancialDataProvider`, `DiscoveryRepository`. Adapters:
-`sources/discovery/fmp.py` (universe, market data, statements), `sources/discovery/sec_edgar.py`
-(verification). Steps: discover companies → filter universe → collect fundamentals → normalize →
-growth metrics → screen → score → rank → persist. What is specific to discovery:
+`MarketDataProvider`, `FinancialDataProvider`, `DiscoveryRepository`, `DiscoveryNotifier`.
+Adapters: `sources/discovery/fmp.py` (universe, market data, statements),
+`sources/discovery/sec_edgar.py` (verification), `notifiers/telegram.py` (digest). Steps: discover
+companies → filter universe → collect fundamentals → normalize → growth metrics → screen → score
+→ rank → persist → notify (optional, only if Telegram token and chat ID are set; always after
+persist). What is specific to discovery:
 
 - Persistence: research saves each company's output as soon as a step produces it; discovery
   keeps each `Candidate` as one aggregate in `DiscoveryContext` and `PersistResultsStep` saves

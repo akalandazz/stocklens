@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from fakes import (
+    FakeDiscoveryNotifier,
     FakeDiscoveryRepository,
     FakeFinancialDataProvider,
     FakeMarketDataProvider,
@@ -21,6 +22,7 @@ from discovery.steps.discover import DiscoverCompaniesStep
 from discovery.steps.filter_universe import FilterUniverseStep
 from discovery.steps.metrics import CalculateGrowthMetricsStep
 from discovery.steps.normalize import NormalizeFinancialsStep
+from discovery.steps.notify import NotifyDiscoveryStep
 from discovery.steps.persist import PersistResultsStep
 from discovery.steps.rank import RankCandidatesStep
 from discovery.steps.score import ScoreCandidatesStep
@@ -132,6 +134,31 @@ def test_discovery_scores_ranks_and_persists_every_candidate() -> None:
     assert [run.status for run in repository.runs] == [RunStatus.RUNNING, RunStatus.COMPLETED]
     assert repository.runs[-1].summary["top_ranked"][0]["symbol"] == "FAST"
     assert ctx.run.config_fingerprint and ctx.run.scoring_version
+
+
+def test_notify_sends_the_top_ranked_candidates_in_screening_order() -> None:
+    ctx = _run(["BROKEN", "FAST", "MID", "SLOW"], _statements(FAST=0.4, MID=0.2, SLOW=0.05))
+    notifier = FakeDiscoveryNotifier()
+
+    NotifyDiscoveryStep(notifier, top_n=2).run(ctx)
+
+    assert NotifyDiscoveryStep.critical is False
+    [digest] = notifier.digests
+    assert [(e.rank, e.symbol) for e in digest.top_ranked] == [(1, "FAST"), (2, "MID")]
+    assert digest.ranked_total == 3
+    assert digest.discovered == 4
+    assert digest.by_status == {"failed": 1, "scored": 3}
+    assert digest.failed_symbols == ["BROKEN"]
+    assert digest.run_id == ctx.run.id
+    fast = digest.top_ranked[0]
+    assert fast.theme == "robotics"
+    assert fast.growth_score == ctx.candidates["FAST"].growth_score.total
+    assert fast.name
+
+
+def test_notify_needs_a_positive_top_n() -> None:
+    with pytest.raises(ValueError, match="top_n"):
+        NotifyDiscoveryStep(FakeDiscoveryNotifier(), top_n=0)
 
 
 def test_one_company_failing_does_not_stop_the_others() -> None:

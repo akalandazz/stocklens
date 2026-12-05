@@ -14,6 +14,7 @@ from discovery.models import (
     Candidate,
     CompanyListing,
     CompanyProfile,
+    DiscoveryDigest,
     DiscoveryRun,
     FinancialStatements,
     MarketData,
@@ -52,3 +53,9 @@ class DiscoveryRepository(ABC):
     @abstractmethod
     def save_candidate(self, run_id: UUID, candidate: Candidate) -> None:
         """Store everything known about one candidate in this run, in one transaction."""
+
+
+class DiscoveryNotifier(ABC):
+    @abstractmethod
+    def send_digest(self, digest: DiscoveryDigest) -> None:
+        """Deliver the run digest. Raise when delivery failed."""

@@ -1,13 +1,20 @@
 from decimal import Decimal
 
 import pytest
-from fakes import FakeDiscoveryRepository, FakeNotifier, FakeUniverseProvider, make_listing
+from fakes import (
+    FakeDiscoveryNotifier,
+    FakeDiscoveryRepository,
+    FakeNotifier,
+    FakeUniverseProvider,
+    make_listing,
+)
 
 from discovery.models import Theme
 from discovery.pipeline import DiscoveryPipeline
 from discovery.scoring import SCORING_VERSION
 from discovery.steps.base import DiscoveryContext, DiscoveryStep
 from discovery.steps.discover import DiscoverCompaniesStep
+from discovery.steps.notify import NotifyDiscoveryStep
 from discovery.steps.persist import PersistResultsStep
 from models import RunStatus
 from research.steps.notify import NotifyStep
@@ -83,6 +90,28 @@ def test_optional_step_failure_makes_the_run_partial() -> None:
     assert ctx.run.status == RunStatus.PARTIAL
     assert ctx.run.summary["failed_step"] is None
     assert [c.symbol for c in repository.candidates] == ["FAST"]
+
+
+def test_a_failing_notifier_makes_the_run_partial_after_candidates_are_saved() -> None:
+    repository = FakeDiscoveryRepository()
+    notifier = FakeDiscoveryNotifier(RuntimeError("telegram down"))
+    steps: list[DiscoveryStep] = [
+        DiscoverCompaniesStep(
+            FakeUniverseProvider([make_listing("FAST")]),
+            [ROBOTICS],
+            exchanges=["NASDAQ"],
+            min_market_cap=Decimal(0),
+            max_companies_per_theme=10,
+        ),
+        PersistResultsStep(repository),
+        NotifyDiscoveryStep(notifier, top_n=5),
+    ]
+
+    ctx = DiscoveryPipeline(steps, repository, run_config={}).run()
+
+    assert ctx.run.status == RunStatus.PARTIAL
+    assert [c.symbol for c in repository.candidates] == ["FAST"]
+    assert any("notify" in issue and "telegram down" in issue for issue in ctx.issues)
 
 
 def test_a_step_without_a_name_is_rejected_at_definition() -> None:

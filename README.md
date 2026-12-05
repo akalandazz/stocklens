@@ -49,10 +49,10 @@ renderers/
   html.py               HtmlReportRenderer: the HTML report
   templates/report.html Page layout and styles
 notifiers/
-  telegram.py           TelegramNotifier: the Telegram message
+  telegram.py           TelegramNotifier: the research message and the discovery digest
 discovery/              Growth stock discovery (python main.py discover)
   models.py             Decimal domain models with provenance
-  interfaces.py         Ports: universe, market data, financial data, repository
+  interfaces.py         Ports: universe, market data, financial data, repository, notifier
   normalize.py          Dedup, split and acquisition flags, SEC verification
   metrics.py            Deterministic growth, margin, cash flow and balance sheet metrics
   screening.py          Theme matching, hard filters, soft growth preferences
@@ -61,7 +61,7 @@ discovery/              Growth stock discovery (python main.py discover)
   steps/
     base.py             DiscoveryStep base and DiscoveryContext
     common.py           record_candidate_failure, reject_candidate
-    discover.py ...     One module per step (discover ... persist)
+    discover.py ...     One module per step (discover ... persist, notify)
 db/discovery_repository.py  PostgreSQL repository for discovery runs
 ```
 
@@ -94,7 +94,7 @@ Secrets live only in `.env` (see `.env.example`): `DATABASE_URL`, `POSTGRES_PASS
 
 ## Growth stock discovery
 
-`python main.py discover` (or `docker compose run --rm discover`) runs one discovery screen and exits; exit code 1 means the run failed. It shares no business code with the research pipeline: only the database, the base models and the step runner in `core/`. The nine steps are: discover companies per theme (FMP company screener), filter the universe (exchange, market cap, average dollar volume, theme match), collect fundamentals (FMP statements, SEC EDGAR verification), normalize them, calculate growth metrics, screen, score, rank and persist.
+`python main.py discover` (or `docker compose run --rm discover`) runs one discovery screen and exits; exit code 1 means the run failed. It shares no business code with the research pipeline: only the database, the base models and the step runner in `core/`. The nine steps are: discover companies per theme (FMP company screener), filter the universe (exchange, market cap, average dollar volume, theme match), collect fundamentals (FMP statements, SEC EDGAR verification), normalize them, calculate growth metrics, screen, score, rank and persist. When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, an optional last step sends a plain-text digest to the chat: counts per status, the top `discovery.notify.top_n` ranked candidates (score and data coverage) and the failed symbols. If Telegram fails, the run is marked partial; candidates are already saved by then.
 
 - Every number comes from provider data and is calculated in Python with `Decimal`; missing values stay missing. No LLM is involved.
 - Hard filters (`discovery.filters`) reject a company and store the reason. Soft preferences (`discovery.preferences`) are recorded per company but never reject it; negative earnings or free cash flow are not rejected.
