@@ -7,9 +7,49 @@ import httpx
 import pytest
 
 from discovery.models import DigestEntry, DiscoveryDigest
-from notifiers.telegram import MAX_MESSAGE_LENGTH, TelegramNotifier, format_digest
+from notifiers.telegram import MAX_MESSAGE_LENGTH, TelegramNotifier, format_digest, format_research
+from research.models import (
+    CompanyResult,
+    CompanySnapshot,
+    CompanyStatus,
+    PortfolioReport,
+    SourcedClaim,
+)
 
 TOKEN = "123456:SECRET-bot-token"
+
+
+def _snapshot(ticker: str = "ABB", **values) -> CompanySnapshot:
+    defaults = {
+        "ticker": ticker,
+        "company_name": "ABB Ltd",
+        "currency": "USD",
+        "as_of": datetime(2026, 9, 30, tzinfo=UTC),
+        "market_data_as_of": datetime(2026, 12, 5, tzinfo=UTC),
+        "price": 52.5,
+        "market_cap": 97_000_000_000.0,
+        "revenue": 32_850_000_000.0,
+        "revenue_growth": 0.0425,
+        "gross_margin": 0.375,
+        "operating_margin": 0.162,
+        "free_cash_flow": 3_900_000_000.0,
+        "total_debt": 8_100_000_000.0,
+        "cash": 4_200_000_000.0,
+        "pe_ratio": 27.3,
+        "ev_to_sales": None,
+    }
+    return CompanySnapshot(**(defaults | values))
+
+
+def _report(*companies: CompanyResult) -> PortfolioReport:
+    return PortfolioReport(
+        run_id=uuid4(),
+        generated_at=datetime(2026, 12, 6, tzinfo=UTC),
+        investment_horizon="1-3",
+        companies=list(companies),
+        comparative_assessment=[SourcedClaim(text="LLM comparison text", source_ids=["s1"])],
+        caveats=["LLM caveat text"],
+    )
 
 
 def _digest(**values) -> DiscoveryDigest:
@@ -103,3 +143,77 @@ def test_a_rejected_message_raises() -> None:
 
     with pytest.raises(RuntimeError, match="rejected"):
         _notifier(handler).send_digest(_digest())
+
+
+def test_research_message_lists_each_tickers_financial_data() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"ok": True})
+
+    report = _report(
+        CompanyResult(ticker="ABB", snapshot=_snapshot(), status=CompanyStatus.COMPLETED)
+    )
+    _notifier(handler).send(report, "reports/research-run.html")
+
+    [request] = requests
+    text = json.loads(request.content)["text"]
+    assert text == (
+        "StockLens financial data (2026-12-06)\n"
+        "\n"
+        "ABB ABB Ltd\n"
+        "Financial data as of 2026-09-30; market data as of 2026-12-05\n"
+        "Share price: 52.50 USD\n"
+        "Market cap: 97,000,000,000.00 USD\n"
+        "Revenue: 32,850,000,000.00 USD\n"
+        "Revenue growth: 4.25%\n"
+        "Gross margin: 37.50%\n"
+        "Operating margin: 16.20%\n"
+        "Free cash flow: 3,900,000,000.00 USD\n"
+        "Total debt: 8,100,000,000.00 USD\n"
+        "Cash: 4,200,000,000.00 USD\n"
+        "P/E: 27.30\n"
+        "EV/Sales: n/a"
+    )
+
+
+def test_research_message_leaves_out_llm_text_and_the_report_path() -> None:
+    text = format_research(
+        _report(CompanyResult(ticker="ABB", snapshot=_snapshot(), status=CompanyStatus.COMPLETED))
+    )
+
+    assert "LLM" not in text
+    assert "reports/" not in text
+    assert "Completed" not in text
+
+
+def test_research_message_shows_a_failed_tickers_collected_data_and_staleness() -> None:
+    text = format_research(
+        _report(
+            CompanyResult(
+                ticker="ABB",
+                snapshot=_snapshot(stale=True, market_data_stale=True, market_data_as_of=None),
+                error="LLMResponseError: refused",
+                status=CompanyStatus.FAILED,
+            ),
+            CompanyResult(ticker="XYZ", error="no snapshot", status=CompanyStatus.FAILED),
+        )
+    )
+
+    assert "Financial data as of 2026-09-30 (STALE); market data as of unavailable (STALE)" in text
+    assert "Share price: 52.50 USD" in text
+    assert "XYZ: financial data unavailable" in text
+    assert "refused" not in text
+
+
+def test_a_long_research_message_is_cut_to_the_telegram_limit() -> None:
+    companies = [
+        CompanyResult(ticker=f"T{i}", snapshot=_snapshot(f"T{i}"), status=CompanyStatus.COMPLETED)
+        for i in range(40)
+    ]
+
+    text = format_research(_report(*companies))
+
+    assert len(text) == MAX_MESSAGE_LENGTH
+    assert text.endswith("…")

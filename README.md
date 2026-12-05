@@ -22,7 +22,7 @@ research/              Cited company research (python main.py research)
     analyze.py          AnalyzeCompaniesStep: LLM analysis + citation validation
     synthesize.py       SynthesizePortfolioStep: comparative assessment and caveats
     report.py           RenderReportStep: HTML report, saved to PostgreSQL
-    notify.py           NotifyStep: optional Telegram message
+    notify.py           NotifyStep: optional Telegram message with each ticker's collected financial data
     validation.py       Citation, ticker and qualitative-claim validation
   analyst.py            LLMAnalyst: prompts, output schemas, analysis and synthesis over any LLMClient
 ai/
