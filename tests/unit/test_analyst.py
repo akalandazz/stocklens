@@ -2,8 +2,8 @@ from typing import Any, ClassVar
 
 import pytest
 
-from ai.agents.analyst import PORTFOLIO_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
-from ai.clients.base import LLMClient
+from research.analyst import PORTFOLIO_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
+from research.interfaces import LLMClient
 from research.models import CompanyResult
 
 

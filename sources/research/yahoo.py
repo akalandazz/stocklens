@@ -7,9 +7,9 @@ from urllib.parse import quote
 
 import yfinance as yf
 
-from collectors.common import source_id
 from research.interfaces import DataCollector
 from research.models import CollectedData, CompanySnapshot, SourceReference
+from sources.research.common import source_id
 
 logger = logging.getLogger(__name__)
 

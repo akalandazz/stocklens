@@ -4,9 +4,9 @@ import logging
 import httpx
 import pytest
 
-from ai.agents.analyst import CLAIM_SECTIONS, CLAIMS_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
-from ai.clients.base import LLMResponseError
 from ai.clients.deepseek import DeepSeekClient
+from research.analyst import CLAIM_SECTIONS, CLAIMS_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
+from research.interfaces import LLMResponseError
 from research.models import CompanySnapshot, ResearchBundle, SourceReference
 
 VALID_ANALYSIS = {

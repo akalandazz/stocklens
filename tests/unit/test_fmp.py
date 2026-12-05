@@ -5,8 +5,8 @@ import httpx
 import pytest
 
 from discovery.models import UniverseQuery
-from providers.common import ProviderError
-from providers.fmp import FmpClient
+from sources.discovery.common import ProviderError
+from sources.discovery.fmp import FmpClient
 
 KEY = "test-key-123"
 

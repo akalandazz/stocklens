@@ -4,8 +4,8 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from providers.common import ProviderError
-from providers.sec_edgar import SecEdgarClient
+from sources.discovery.common import ProviderError
+from sources.discovery.sec_edgar import SecEdgarClient
 
 TICKERS = {"0": {"cik_str": 320193, "ticker": "ABC", "title": "ABC Corp"}}
 

@@ -18,7 +18,7 @@ import httpx
 from discovery.interfaces import FinancialDataProvider
 from discovery.models import FinancialPeriod, FinancialStatements, PeriodType, Provenance
 from discovery.normalize import ANNUAL_GAP_DAYS
-from providers.common import ProviderError, get_json, to_date, to_decimal
+from sources.discovery.common import ProviderError, get_json, to_date, to_decimal
 
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"

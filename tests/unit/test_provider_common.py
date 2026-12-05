@@ -4,7 +4,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from providers.common import ProviderError, get_json, to_date, to_decimal, to_int
+from sources.discovery.common import ProviderError, get_json, to_date, to_decimal, to_int
 
 
 def test_numbers_become_exact_decimals_and_junk_becomes_none() -> None:

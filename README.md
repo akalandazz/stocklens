@@ -13,7 +13,7 @@ core/
   pipeline.py           Step contract and rules, step runner and run-status rule for both run types
 research/              Cited company research (python main.py research)
   models.py             Pydantic business contracts
-  interfaces.py         Abstract interfaces the steps depend on
+  interfaces.py         Abstract interfaces the steps depend on (incl. LLMClient)
   pipeline.py           ResearchPipeline: runs the steps once and records the run
   steps/
     base.py             ResearchStep base and ResearchContext
@@ -24,20 +24,23 @@ research/              Cited company research (python main.py research)
     report.py           RenderReportStep: HTML report, saved to PostgreSQL
     notify.py           NotifyStep: optional Telegram message
     validation.py       Citation, ticker and qualitative-claim validation
+  analyst.py            LLMAnalyst: prompts, output schemas, analysis and synthesis over any LLMClient
 ai/
-  agents/
-    analyst.py          Prompts, output schemas, analysis and synthesis over any LLMClient
-  clients/
-    base.py           LLMClient interface every provider implements
+  clients/              LLM provider adapters (the LLMClient port is in research/interfaces.py)
     streaming.py        StreamLogger: logs streamed model output as it arrives
     ollama.py           LLMClient for a local Ollama model (streamed)
     anthropic.py        LLMClient for Claude (streamed)
     deepseek.py         LLMClient for DeepSeek's hosted API (streamed)
-collectors/
-  yahoo.py              YahooFinanceCollector: statements, ratios, latest quote
-  rss.py                RssNewsCollector: recent news mentioning the ticker
-  sec.py                SecFilingsCollector: recent SEC EDGAR filings
-  common.py             Shared URL and source-ID helpers
+sources/                Data-source adapters, one subpackage per run type
+  research/
+    yahoo.py            YahooFinanceCollector: statements, ratios, latest quote
+    rss.py              RssNewsCollector: recent news mentioning the ticker
+    sec.py              SecFilingsCollector: recent SEC EDGAR filings
+    common.py           URL and source-ID helpers
+  discovery/
+    common.py           One GET with timeout; keeps API keys out of errors and provenance
+    fmp.py              FmpClient: screener, profiles, market data, statements
+    sec_edgar.py        SecEdgarClient: annual 10-K figures for verification
 db/
   tables.py             SQLAlchemy table definitions
   research_repository.py  PostgreSQL repository for research runs
@@ -59,14 +62,10 @@ discovery/              Growth stock discovery (python main.py discover)
     base.py             DiscoveryStep base and DiscoveryContext
     common.py           record_candidate_failure, reject_candidate
     discover.py ...     One module per step (discover ... persist)
-providers/
-  common.py             One GET with timeout; keeps API keys out of errors and provenance
-  fmp.py                FmpClient: screener, profiles, market data, statements
-  sec_edgar.py          SecEdgarClient: annual 10-K figures for verification
 db/discovery_repository.py  PostgreSQL repository for discovery runs
 ```
 
-Research and discovery are built the same way. Each run type has its own models, ports (`interfaces.py`), context, step base and pipeline; both pipelines run a fixed list of steps once through the shared runner in `core/pipeline.py`, which also holds the step rules and the run-status rule. Steps share data only through their context (`ResearchContext`, `DiscoveryContext`), take ports and plain values (never concrete adapters or `Settings`) in their constructor, record one company's failure as data instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every adapter inherits a port, so a missing method fails when the object is created. `main.py` is the only place that reads settings and builds adapters.
+Research and discovery are built the same way. Each run type has its own models, ports (`interfaces.py`), context, step base and pipeline; both pipelines run a fixed list of steps once through the shared runner in `core/pipeline.py`, which also holds the step rules and the run-status rule. Steps share data only through their context (`ResearchContext`, `DiscoveryContext`), take ports and plain values (never concrete adapters or `Settings`) in their constructor, record one company's failure as data instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every adapter inherits a port, so a missing method fails when the object is created. Business logic lives only in `research/` and `discovery/`; every other top-level package except `core/` is an adapter (`sources/` for data, `ai/clients/` for LLM providers, `renderers/`, `notifiers/`, `db/`). `main.py` is the only place that reads settings and builds adapters.
 
 The analysis model is chosen with `ai.provider` in `config.yml`: `ollama` (default), `anthropic` or `deepseek`. Either way `LLMAnalyst` builds the prompts and parses the structured output; the provider is a small `LLMClient`. Data comes from pluggable collectors. Each one implements `DataCollector` (in `research/interfaces.py`) and returns a `CollectedData` result; `CollectDataStep` receives the list of collectors from `main.build_collectors` and merges their results without knowing what any source is. To add a data source, write a collector and add it to that list. A collector that raises only adds an issue to the company's limitations; a company fails when no collector returned a financial snapshot. Today Yahoo Finance supplies market and statement data (ratios and revenue growth are calculated in Python), and SEC EDGAR filings and configured RSS feeds supply additional evidence. Company and portfolio claims must cite collected source IDs, which are validated before reports are produced. LLM-generated text never supplies financial metric values.
 

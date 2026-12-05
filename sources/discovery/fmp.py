@@ -28,7 +28,7 @@ from discovery.models import (
     Provenance,
     UniverseQuery,
 )
-from providers.common import (
+from sources.discovery.common import (
     ProviderError,
     get_json,
     rows,

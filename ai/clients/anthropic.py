@@ -5,8 +5,8 @@ from typing import Any, ClassVar
 
 from anthropic import Anthropic
 
-from ai.clients.base import LLMClient, LLMResponseError
 from ai.clients.streaming import StreamLogger
+from research.interfaces import LLMClient, LLMResponseError
 
 logger = logging.getLogger(__name__)
 

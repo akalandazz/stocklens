@@ -7,9 +7,9 @@ from urllib.parse import quote
 import feedparser
 import httpx
 
-from collectors.common import is_http_url, source_id
 from research.interfaces import DataCollector
 from research.models import CollectedData, SourceReference
+from sources.research.common import is_http_url, source_id
 
 logger = logging.getLogger(__name__)
 

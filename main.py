@@ -11,14 +11,9 @@ import logging
 import sys
 from typing import Any
 
-from ai.agents.analyst import LLMAnalyst
 from ai.clients.anthropic import AnthropicClient
-from ai.clients.base import LLMClient
 from ai.clients.deepseek import DeepSeekClient
 from ai.clients.ollama import OllamaClient
-from collectors.rss import RssNewsCollector
-from collectors.sec import SecFilingsCollector
-from collectors.yahoo import YahooFinanceCollector
 from config import Settings
 from db.discovery_repository import PostgresDiscoveryRepository
 from db.research_repository import PostgresResearchRepository
@@ -37,10 +32,9 @@ from discovery.steps.screen import ScreenCandidatesStep
 from log_setup import configure_logging
 from models import RunStatus
 from notifiers.telegram import TelegramNotifier
-from providers.fmp import FmpClient
-from providers.sec_edgar import SecEdgarClient
 from renderers.html import HtmlReportRenderer
-from research.interfaces import DataCollector, ResearchRepository
+from research.analyst import LLMAnalyst
+from research.interfaces import DataCollector, LLMClient, ResearchRepository
 from research.pipeline import ResearchPipeline
 from research.steps.analyze import AnalyzeCompaniesStep
 from research.steps.base import ResearchStep
@@ -48,6 +42,11 @@ from research.steps.collect import CollectDataStep
 from research.steps.notify import NotifyStep
 from research.steps.report import RenderReportStep
 from research.steps.synthesize import SynthesizePortfolioStep
+from sources.discovery.fmp import FmpClient
+from sources.discovery.sec_edgar import SecEdgarClient
+from sources.research.rss import RssNewsCollector
+from sources.research.sec import SecFilingsCollector
+from sources.research.yahoo import YahooFinanceCollector
 
 logger = logging.getLogger("stocklens")
 

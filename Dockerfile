@@ -6,14 +6,13 @@ WORKDIR /app
 COPY pyproject.toml README.md alembic.ini config.yml ./
 COPY main.py config.py log_setup.py models.py ./
 COPY ai ./ai
-COPY collectors ./collectors
 COPY core ./core
 COPY db ./db
 COPY discovery ./discovery
 COPY notifiers ./notifiers
-COPY providers ./providers
 COPY renderers ./renderers
 COPY research ./research
+COPY sources ./sources
 RUN pip install --no-cache-dir .
 # One research run, then exit. Schedule the container to repeat it.
 CMD ["sh", "-c", "alembic upgrade head && python main.py"]

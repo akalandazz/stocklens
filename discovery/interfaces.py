@@ -1,5 +1,5 @@
 """Ports of the discovery engine. Discovery steps depend only on these classes; each provider
-adapter in ``providers/`` and the repository in ``db/`` inherits one or more of them.
+adapter in ``sources/discovery/`` and the repository in ``db/`` inherits one or more of them.
 
 Every method makes plain synchronous calls: no retries, sleeps or concurrency (AGENTS.md rule 8).
 A method raises when its source failed; the calling step records that per symbol.

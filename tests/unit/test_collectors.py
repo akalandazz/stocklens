@@ -5,10 +5,10 @@ import httpx
 import pandas as pd
 import pytest
 
-from collectors.common import is_http_url
-from collectors.rss import RssNewsCollector, _mentions_ticker
-from collectors.sec import SecFilingsCollector
-from collectors.yahoo import YahooFinanceCollector
+from sources.research.common import is_http_url
+from sources.research.rss import RssNewsCollector, _mentions_ticker
+from sources.research.sec import SecFilingsCollector
+from sources.research.yahoo import YahooFinanceCollector
 
 
 def test_financial_metrics_are_calculated_from_provider_statements(monkeypatch) -> None:
@@ -55,7 +55,7 @@ def test_financial_metrics_are_calculated_from_provider_statements(monkeypatch) 
             return history
 
     monkeypatch.setattr(
-        "collectors.yahoo.yf.Ticker",
+        "sources.research.yahoo.yf.Ticker",
         lambda ticker: FakeTicker(),
     )
     snapshot = YahooFinanceCollector().collect("TEST").snapshot
@@ -116,7 +116,7 @@ def _patch_ticker(monkeypatch, *, financials, balance_sheet, cashflow) -> None:
             return pd.DataFrame()
 
     monkeypatch.setattr(
-        "collectors.yahoo.yf.Ticker",
+        "sources.research.yahoo.yf.Ticker",
         lambda ticker: FakeTicker(),
     )
 
