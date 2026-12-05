@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://stocklens:stocklens@localhost:5432/stocklens"
     # Which LLM produces the research analysis.
-    analysis_provider: Literal["ollama", "anthropic"] = "ollama"
+    analysis_provider: Literal["ollama", "anthropic", "deepseek"] = "ollama"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:latest"
     ollama_num_ctx: int = Field(default=32_768, ge=2048)
@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     # Required only when ANALYSIS_PROVIDER=anthropic.
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str = "claude-opus-5-5"
+    # Required only when ANALYSIS_PROVIDER=deepseek.
+    deepseek_api_key: SecretStr | None = None
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-flash"
+    # Off: the fast non-thinking mode. On: the model reasons before answering (slower).
+    deepseek_thinking: bool = False
+    deepseek_timeout_seconds: float = Field(default=600, gt=0, le=1800)
     tickers: str = "SYM,ISRG,ROK"
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
@@ -35,17 +42,21 @@ class Settings(BaseSettings):
     report_dir: str = "reports"
     log_level: str = "INFO"
 
-    @field_validator("anthropic_api_key", "telegram_bot_token", mode="before")
+    @field_validator("anthropic_api_key", "deepseek_api_key", "telegram_bot_token", mode="before")
     @classmethod
     def empty_secret_is_unset(cls, value):
         return value or None
 
     @model_validator(mode="after")
     def check_credentials(self) -> "Settings":
-        if self.analysis_provider == "anthropic" and (
-            self.anthropic_api_key is None or not self.anthropic_api_key.get_secret_value().strip()
-        ):
-            raise ValueError("ANTHROPIC_API_KEY is required when ANALYSIS_PROVIDER=anthropic")
+        keys = {"anthropic": self.anthropic_api_key, "deepseek": self.deepseek_api_key}
+        if self.analysis_provider in keys:
+            key = keys[self.analysis_provider]
+            if key is None or not key.get_secret_value().strip():
+                name = self.analysis_provider.upper()
+                raise ValueError(
+                    f"{name}_API_KEY is required when ANALYSIS_PROVIDER={self.analysis_provider}"
+                )
         if bool(self.telegram_bot_token) != bool(self.telegram_chat_id):
             raise ValueError("Configure both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, or neither")
         return self

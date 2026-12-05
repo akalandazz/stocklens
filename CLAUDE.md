@@ -20,7 +20,7 @@ docker compose up --build -d       # Postgres + one run in a container
 
 The PostgreSQL integration test (`tests/integration/`) is skipped unless `TEST_DATABASE_URL` points to an isolated database. Unit tests use fakes from `tests/unit/fakes.py` and never call external services.
 
-Configuration is env vars only (`config.py` `Settings`, see `.env.example`). `ANALYSIS_PROVIDER` is `ollama` (default) or `anthropic`.
+Configuration is env vars only (`config.py` `Settings`, see `.env.example`). `ANALYSIS_PROVIDER` is `ollama` (default), `anthropic` or `deepseek`.
 
 ## Architecture
 
@@ -38,7 +38,7 @@ Step order: `CollectDataStep` → `AnalyzeCompaniesStep` → `SynthesizePortfoli
 ### Ports and adapters
 - `interfaces.py` holds the ABCs steps depend on (`DataCollector`, `CompanyAnalyst`, `PortfolioSynthesizer`, `ResearchRepository`, `ReportRenderer`, `Notifier`). LLM providers implement `LLMClient` in `ai/clients/base.py`. Every implementation (including test fakes) inherits its ABC, so a missing method fails when the object is created.
 - `models.py` holds the Pydantic business contracts passed between layers.
-- `ai/agents/analyst.py` (`LLMAnalyst`) owns the prompts, output schemas and parsing for both analysis and synthesis; providers (`ollama.py`, `anthropic.py`) are thin streamed `complete_json` clients.
+- `ai/agents/analyst.py` (`LLMAnalyst`) owns the prompts, output schemas and parsing for both analysis and synthesis; providers (`ollama.py`, `anthropic.py`, `deepseek.py`) are thin streamed `complete_json` clients. DeepSeek's JSON mode has no schema enforcement, so its client appends the schema to the system prompt.
 - Collectors (`collectors/`) each return `CollectedData`; `CollectDataStep` merges them in list order without knowing the source. To add a data source, implement `DataCollector` and add it to `main.build_collectors`. A collector that raises only adds a limitation; a company fails only when no collector produced a financial snapshot.
 
 ### Grounding rules (enforced in `steps/validation.py`)
