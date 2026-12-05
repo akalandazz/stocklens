@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: stocklens
+      POSTGRES_USER: stocklens
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stocklens}
+    ports:
+      # Bound to localhost only, for local development and tests. Remove if not needed.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stocklens -d stocklens"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  research:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://stocklens:${POSTGRES_PASSWORD:-stocklens}@db:5432/stocklens
+      # Ollama runs on the host machine, not in this container.
+      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./reports:/app/reports
+    # One run per start; schedule `docker compose run --rm research` for repeated runs.
+    restart: "no"
+
+volumes:
+  postgres_data:

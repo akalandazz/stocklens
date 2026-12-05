@@ -1,0 +1,6 @@
+{
+  // Run Python without writing __pycache__ folders in VS Code terminals.
+  "terminal.integrated.env.windows": { "PYTHONDONTWRITEBYTECODE": "1" },
+  "terminal.integrated.env.linux": { "PYTHONDONTWRITEBYTECODE": "1" },
+  "terminal.integrated.env.osx": { "PYTHONDONTWRITEBYTECODE": "1" }
+}

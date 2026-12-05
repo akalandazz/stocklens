@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stocklens-research"
+version = "0.1.0"
+description = "Source-grounded robotics and Physical AI investment research, one run per invocation"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.125,<1",
+    "alembic>=1.13,<2",
+    "feedparser>=6.0,<7",
+    "httpx>=0.27,<1",
+    "psycopg[binary]>=3.2,<4",
+    "pydantic>=2.8,<3",
+    "pydantic-settings>=2.4,<3",
+    "python-dateutil>=2.9,<3",
+    "sqlalchemy>=2.0,<3",
+    "yfinance>=0.2.54,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9", "ruff>=0.9,<1"]
+
+[project.scripts]
+stocklens-research = "main:main"
+
+[tool.setuptools]
+py-modules = ["main", "pipeline", "interfaces", "config", "log_setup", "models"]
+packages = ["ai", "ai.agents", "ai.clients", "collectors", "db", "services", "steps"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
