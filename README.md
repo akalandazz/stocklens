@@ -104,6 +104,8 @@ Secrets live only in `.env` (see `.env.example`): `DATABASE_URL`, `POSTGRES_PASS
 
 Set `FMP_API_KEY` in `.env` and a real contact address in `SEC_USER_AGENT` (or set `discovery.providers.verification: none`). Themes, filters and weights live under `discovery` in `config.yml`; weights must sum to 100. Theme industries and sectors use FMP's names. To run it daily, schedule `docker compose run --rm discover` with cron or Windows Task Scheduler.
 
+For coding agents, `.mcp.json` registers FMP's hosted MCP server (`fmp`) for Claude Code at the repository level. It reads the key from the `FMP_API_KEY` environment variable when Claude Code starts. Claude Code does not read `.env`, so export the variable in your shell first. The key is never written to the file. The MCP server is a development aid only; the application does not use it.
+
 Limitations: the FMP free plan allows about 250 requests a day, and quarterly statements may need a paid plan (without them, acceleration falls back to annual data and trailing-twelve-month growth is unavailable). A run makes one screener request per theme industry (or sector), one profile request per discovered company and up to six statement requests per eligible company; `discovery.collection.batch_size` caps the companies fetched. SEC verification covers annual revenue only and depends on which XBRL tags a company uses. Theme matching by industry and keyword produces false positives and misses. Stock splits are inferred from diluted share counts, and acquisitions are flagged but organic growth is not estimated. Requests are not cached or retried.
 
 ## Persistence and operations
