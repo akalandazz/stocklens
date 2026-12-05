@@ -14,10 +14,10 @@ from research.models import (
     CompanyAnalysis,
     CompanyResult,
     CompanySnapshot,
-    PipelineRun,
     PortfolioAssessment,
     PortfolioReport,
     ResearchBundle,
+    ResearchRun,
 )
 
 
@@ -47,7 +47,7 @@ class PortfolioSynthesizer(ABC):
 
 class ResearchRepository(ABC):
     @abstractmethod
-    def save_run(self, run: PipelineRun) -> None: ...
+    def save_run(self, run: ResearchRun) -> None: ...
 
     @abstractmethod
     def save_snapshot(self, run_id: UUID, snapshot: CompanySnapshot) -> None: ...

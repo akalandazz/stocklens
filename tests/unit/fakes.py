@@ -36,10 +36,10 @@ from research.models import (
     CompanyAnalysis,
     CompanyResult,
     CompanySnapshot,
-    PipelineRun,
     PortfolioAssessment,
     PortfolioReport,
     ResearchBundle,
+    ResearchRun,
     SourcedClaim,
     SourceReference,
 )
@@ -114,15 +114,15 @@ class FakeSynthesizer(PortfolioSynthesizer):
         )
 
 
-class FakeRepository(ResearchRepository):
+class FakeResearchRepository(ResearchRepository):
     def __init__(self) -> None:
-        self.runs: list[PipelineRun] = []
+        self.runs: list[ResearchRun] = []
         self.snapshots: list[CompanySnapshot] = []
         self.analyses: list[tuple[str, CompanyAnalysis]] = []
         self.failures: list[tuple[str, str]] = []
         self.reports: list[tuple[PortfolioReport, str]] = []
 
-    def save_run(self, run: PipelineRun) -> None:
+    def save_run(self, run: ResearchRun) -> None:
         self.runs.append(run.model_copy(deep=True))
 
     def save_snapshot(self, run_id: UUID, snapshot: CompanySnapshot) -> None:

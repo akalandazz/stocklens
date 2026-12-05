@@ -3,14 +3,14 @@ from fakes import (
     FakeAnalyst,
     FakeNotifier,
     FakeRenderer,
-    FakeRepository,
+    FakeResearchRepository,
     FakeSnapshotCollector,
     FakeSynthesizer,
 )
 
-from research.pipeline import Pipeline
+from research.pipeline import ResearchPipeline
 from research.steps.analyze import AnalyzeCompaniesStep
-from research.steps.base import RunContext, Step
+from research.steps.base import ResearchContext, ResearchStep
 from research.steps.collect import CollectDataStep
 from research.steps.notify import NotifyStep
 from research.steps.report import RenderReportStep
@@ -18,26 +18,26 @@ from research.steps.synthesize import SynthesizePortfolioStep
 
 
 def _pipeline(
-    repository: FakeRepository,
+    repository: FakeResearchRepository,
     synthesizer: FakeSynthesizer | None = None,
     renderer: FakeRenderer | None = None,
     notifier: FakeNotifier | None = None,
-) -> Pipeline:
-    steps: list[Step] = [
+) -> ResearchPipeline:
+    steps: list[ResearchStep] = [
         CollectDataStep(
             [FakeSnapshotCollector()], repository, stale_data_hours=4320, market_data_stale_hours=72
         ),
         AnalyzeCompaniesStep(FakeAnalyst(), repository),
-        SynthesizePortfolioStep(synthesizer or FakeSynthesizer(), "1-3"),
+        SynthesizePortfolioStep(synthesizer or FakeSynthesizer(), investment_horizon="1-3"),
         RenderReportStep(renderer or FakeRenderer(), repository),
     ]
     if notifier is not None:
         steps.append(NotifyStep(notifier))
-    return Pipeline(steps, repository)
+    return ResearchPipeline(steps, repository)
 
 
 def test_company_failures_do_not_block_the_report() -> None:
-    repository = FakeRepository()
+    repository = FakeResearchRepository()
     synthesizer = FakeSynthesizer()
 
     ctx = _pipeline(repository, synthesizer).run(["OK", "FAIL", "ANALYSIS_FAIL"])
@@ -58,7 +58,7 @@ def test_company_failures_do_not_block_the_report() -> None:
 
 
 def test_all_companies_completed_is_completed() -> None:
-    repository = FakeRepository()
+    repository = FakeResearchRepository()
     notifier = FakeNotifier()
 
     ctx = _pipeline(repository, notifier=notifier).run(["OK"])
@@ -69,7 +69,7 @@ def test_all_companies_completed_is_completed() -> None:
 
 
 def test_run_with_no_completed_companies_is_failed_but_still_reported() -> None:
-    repository = FakeRepository()
+    repository = FakeResearchRepository()
     synthesizer = FakeSynthesizer()
 
     ctx = _pipeline(repository, synthesizer).run(["FAIL", "ANALYSIS_FAIL"])
@@ -80,7 +80,7 @@ def test_run_with_no_completed_companies_is_failed_but_still_reported() -> None:
 
 
 def test_critical_step_failure_stops_the_run() -> None:
-    repository = FakeRepository()
+    repository = FakeResearchRepository()
     notifier = FakeNotifier()
 
     pipeline = _pipeline(repository, renderer=FakeRenderer(OSError("disk full")), notifier=notifier)
@@ -94,7 +94,7 @@ def test_critical_step_failure_stops_the_run() -> None:
 
 
 def test_optional_step_failure_makes_the_run_partial() -> None:
-    repository = FakeRepository()
+    repository = FakeResearchRepository()
 
     ctx = _pipeline(repository, notifier=FakeNotifier(RuntimeError("telegram down"))).run(["OK"])
 
@@ -106,12 +106,12 @@ def test_optional_step_failure_makes_the_run_partial() -> None:
 def test_step_without_a_name_is_rejected_at_definition() -> None:
     with pytest.raises(TypeError, match="name"):
 
-        class Nameless(Step):
-            def run(self, ctx: RunContext) -> None: ...
+        class Nameless(ResearchStep):
+            def run(self, ctx: ResearchContext) -> None: ...
 
 
 def test_step_without_run_cannot_be_created() -> None:
-    class Incomplete(Step):
+    class Incomplete(ResearchStep):
         name = "incomplete"
 
     with pytest.raises(TypeError):
@@ -122,7 +122,7 @@ def test_pipeline_rejects_objects_that_are_not_steps() -> None:
     class LooksLikeAStep:
         name = "fake"
 
-        def run(self, ctx: RunContext) -> None: ...
+        def run(self, ctx: ResearchContext) -> None: ...
 
-    with pytest.raises(TypeError, match="not a Step"):
-        Pipeline([LooksLikeAStep()], FakeRepository())
+    with pytest.raises(TypeError, match="not a ResearchStep"):
+        ResearchPipeline([LooksLikeAStep()], FakeResearchRepository())

@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import create_engine, select
 
 from db.discovery_repository import PostgresDiscoveryRepository
-from db.research_repository import PostgresRepository
+from db.research_repository import PostgresResearchRepository
 from db.tables import Base, DiscoveryFinancialPeriodRow
 from discovery.models import (
     Candidate,
@@ -25,7 +25,7 @@ from discovery.models import (
 )
 from discovery.scoring import SCORING_VERSION
 from models import RunStatus
-from research.models import PipelineRun
+from research.models import ResearchRun
 
 DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(
@@ -36,8 +36,8 @@ pytestmark = pytest.mark.skipif(
 def test_pipeline_run_round_trips_through_postgres() -> None:
     assert DATABASE_URL is not None
     engine = create_engine(DATABASE_URL)
-    repository = PostgresRepository(DATABASE_URL)
-    run = PipelineRun(id=uuid4(), started_at=datetime.now(UTC), summary={"integration": True})
+    repository = PostgresResearchRepository(DATABASE_URL)
+    run = ResearchRun(id=uuid4(), started_at=datetime.now(UTC), summary={"integration": True})
     try:
         Base.metadata.create_all(engine)
         repository.save_run(run)

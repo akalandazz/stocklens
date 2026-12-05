@@ -19,6 +19,7 @@ class OllamaClient(LLMClient):
 
     def __init__(
         self,
+        *,
         base_url: str,
         model: str,
         timeout_seconds: float,

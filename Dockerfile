@@ -7,6 +7,7 @@ COPY pyproject.toml README.md alembic.ini config.yml ./
 COPY main.py config.py log_setup.py models.py ./
 COPY ai ./ai
 COPY collectors ./collectors
+COPY core ./core
 COPY db ./db
 COPY discovery ./discovery
 COPY notifiers ./notifiers

@@ -1,5 +1,7 @@
 from typing import Any, ClassVar
 
+import pytest
+
 from ai.agents.analyst import PORTFOLIO_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
 from ai.clients.base import LLMClient
 from research.models import CompanyResult
@@ -27,7 +29,7 @@ def test_synthesize_sends_portfolio_schema_and_returns_model_claims() -> None:
     )
     results = [CompanyResult(ticker="FAIL", status="failed", error="boom")]
 
-    report = LLMAnalyst(client, "2-4").synthesize(results)
+    report = LLMAnalyst(client, investment_horizon="2-4").synthesize(results)
 
     ((system, prompt, schema),) = client.calls
     assert system == SYSTEM_PROMPT
@@ -36,3 +38,8 @@ def test_synthesize_sends_portfolio_schema_and_returns_model_claims() -> None:
     assert "Unavailable analyses: ['FAIL']" in prompt
     assert report.comparative_assessment[0].source_ids == ["facts"]
     assert report.caveats == ["Thin evidence"]
+
+
+def test_analyst_needs_an_investment_horizon() -> None:
+    with pytest.raises(ValueError, match="investment_horizon"):
+        LLMAnalyst(FakeClient({}), investment_horizon="")

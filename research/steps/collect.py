@@ -5,13 +5,13 @@ from datetime import UTC, datetime
 
 from research.interfaces import DataCollector, ResearchRepository
 from research.models import CompanySnapshot, NewsItem, ResearchBundle, SourceReference
-from research.steps.base import RunContext, Step
+from research.steps.base import ResearchContext, ResearchStep
 from research.steps.common import record_company_failure
 
 logger = logging.getLogger(__name__)
 
 
-class CollectDataStep(Step):
+class CollectDataStep(ResearchStep):
     """Run every collector for each ticker, merge the results, flag stale data, and save
     the snapshot.
 
@@ -32,12 +32,14 @@ class CollectDataStep(Step):
     ) -> None:
         if not collectors:
             raise ValueError("CollectDataStep needs at least one collector")
+        if stale_data_hours < 1 or market_data_stale_hours < 1:
+            raise ValueError("stale_data_hours and market_data_stale_hours must be at least 1")
         self._collectors = list(collectors)
         self._repository = repository
         self._stale_data_hours = stale_data_hours
         self._market_data_stale_hours = market_data_stale_hours
 
-    def run(self, ctx: RunContext) -> None:
+    def run(self, ctx: ResearchContext) -> None:
         for ticker in ctx.tickers:
             snapshot = None
             try:

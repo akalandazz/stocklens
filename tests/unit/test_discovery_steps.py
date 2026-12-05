@@ -279,13 +279,6 @@ def test_a_failing_theme_query_is_an_issue_and_all_failing_fails_the_run() -> No
     assert repository.runs[-1].status == RunStatus.FAILED
 
 
-def test_an_empty_universe_fails_the_run() -> None:
-    ctx = _run([], {})
-
-    assert ctx.run.status == RunStatus.FAILED
-    assert ctx.candidates == {}
-
-
 def test_a_persistence_failure_makes_the_run_partial() -> None:
     repository = FakeDiscoveryRepository(failing_symbols=("FAST",))
 
@@ -335,15 +328,3 @@ def test_step_constructors_reject_invalid_configuration() -> None:
         CollectFundamentalsStep(
             FakeFinancialDataProvider({}), None, annual_periods=2, quarterly_periods=8
         )
-
-
-def test_a_step_without_a_name_is_rejected_at_definition() -> None:
-    with pytest.raises(TypeError, match="non-empty class attribute 'name'"):
-
-        class Nameless(DiscoveryStep):
-            def run(self, ctx: DiscoveryContext) -> None: ...
-
-
-def test_the_pipeline_only_accepts_discovery_steps() -> None:
-    with pytest.raises(TypeError, match="is not a DiscoveryStep"):
-        DiscoveryPipeline([object()], FakeDiscoveryRepository(), run_config={})

@@ -277,10 +277,7 @@ class Settings(BaseSettings):
 
     @cached_property
     def ticker_list(self) -> list[str]:
-        tickers = list(dict.fromkeys(t.strip().upper() for t in self.tickers if t.strip()))
-        if not tickers:
-            raise ValueError("TICKERS must contain at least one ticker")
-        return tickers
+        return list(dict.fromkeys(t.strip().upper() for t in self.tickers if t.strip()))
 
     @cached_property
     def rss_feed_urls(self) -> list[str]:

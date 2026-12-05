@@ -4,13 +4,13 @@ import logging
 
 from research.interfaces import PortfolioSynthesizer
 from research.models import PortfolioAssessment, PortfolioReport
-from research.steps.base import RunContext, Step
+from research.steps.base import ResearchContext, ResearchStep
 from research.steps.validation import validate_portfolio_citations
 
 logger = logging.getLogger(__name__)
 
 
-class SynthesizePortfolioStep(Step):
+class SynthesizePortfolioStep(ResearchStep):
     """Build the portfolio report from the company results.
 
     Reads ``ctx.results``; writes ``ctx.report``. If synthesis fails, the report is still
@@ -19,11 +19,13 @@ class SynthesizePortfolioStep(Step):
 
     name = "synthesize"
 
-    def __init__(self, synthesizer: PortfolioSynthesizer, investment_horizon: str) -> None:
+    def __init__(self, synthesizer: PortfolioSynthesizer, *, investment_horizon: str) -> None:
+        if not investment_horizon.strip():
+            raise ValueError("investment_horizon must not be empty")
         self._synthesizer = synthesizer
         self._horizon = investment_horizon
 
-    def run(self, ctx: RunContext) -> None:
+    def run(self, ctx: ResearchContext) -> None:
         results = ctx.ordered_results()
         caveats = [
             f"Analysis unavailable for {result.ticker}; exclude it from comparative conclusions."
@@ -46,7 +48,7 @@ class SynthesizePortfolioStep(Step):
         ctx.report = self._report(ctx, assessment, caveats)
 
     def _report(
-        self, ctx: RunContext, assessment: PortfolioAssessment, caveats: list[str]
+        self, ctx: ResearchContext, assessment: PortfolioAssessment, caveats: list[str]
     ) -> PortfolioReport:
         return PortfolioReport(
             run_id=ctx.run.id,

@@ -9,12 +9,15 @@ Contributors and coding agents: the rules for changing this code are in [AGENTS.
 ```text
 main.py                Entry point: `python main.py [research|discover]`, one run, then exit
 models.py              Base model and RunStatus shared by research and discovery
+core/
+  pipeline.py           Step contract and rules, step runner and run-status rule for both run types
 research/              Cited company research (python main.py research)
   models.py             Pydantic business contracts
   interfaces.py         Abstract interfaces the steps depend on
-  pipeline.py           Pipeline: runs the steps in order and records the run
+  pipeline.py           ResearchPipeline: runs the steps once and records the run
   steps/
-    base.py             Step contract (abstract Step + RunContext) and its rules
+    base.py             ResearchStep base and ResearchContext
+    common.py           record_company_failure
     collect.py          CollectDataStep: runs every collector, merges, flags staleness
     analyze.py          AnalyzeCompaniesStep: LLM analysis + citation validation
     synthesize.py       SynthesizePortfolioStep: comparative assessment and caveats
@@ -44,15 +47,18 @@ renderers/
   templates/report.html Page layout and styles
 notifiers/
   telegram.py           TelegramNotifier: the Telegram message
-discovery/              Growth stock discovery (independent of the research pipeline)
+discovery/              Growth stock discovery (python main.py discover)
   models.py             Decimal domain models with provenance
   interfaces.py         Ports: universe, market data, financial data, repository
   normalize.py          Dedup, split and acquisition flags, SEC verification
   metrics.py            Deterministic growth, margin, cash flow and balance sheet metrics
   screening.py          Theme matching, hard filters, soft growth preferences
   scoring.py            100-point growth score, separate quality score, screening ranks
-  pipeline.py           DiscoveryPipeline: runs the nine discovery steps once
-  steps/                One module per step (discover ... persist)
+  pipeline.py           DiscoveryPipeline: runs the nine discovery steps once and records the run
+  steps/
+    base.py             DiscoveryStep base and DiscoveryContext
+    common.py           record_candidate_failure, reject_candidate
+    discover.py ...     One module per step (discover ... persist)
 providers/
   common.py             One GET with timeout; keeps API keys out of errors and provenance
   fmp.py                FmpClient: screener, profiles, market data, statements
@@ -60,7 +66,7 @@ providers/
 db/discovery_repository.py  PostgreSQL repository for discovery runs
 ```
 
-`Pipeline` runs a fixed list of `Step` objects in order, once. Every step subclasses the abstract `Step` in `research/steps/base.py` and follows its rules: steps share data only through `RunContext`, take service interfaces (never concrete adapters or `Settings`) in their constructor, record a company's failure as a failed result instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every service inherits an interface from `research/interfaces.py` (LLM providers from `ai/clients/base.py`), so a missing method fails when the object is created.
+Research and discovery are built the same way. Each run type has its own models, ports (`interfaces.py`), context, step base and pipeline; both pipelines run a fixed list of steps once through the shared runner in `core/pipeline.py`, which also holds the step rules and the run-status rule. Steps share data only through their context (`ResearchContext`, `DiscoveryContext`), take ports and plain values (never concrete adapters or `Settings`) in their constructor, record one company's failure as data instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every adapter inherits a port, so a missing method fails when the object is created. `main.py` is the only place that reads settings and builds adapters.
 
 The analysis model is chosen with `ai.provider` in `config.yml`: `ollama` (default), `anthropic` or `deepseek`. Either way `LLMAnalyst` builds the prompts and parses the structured output; the provider is a small `LLMClient`. Data comes from pluggable collectors. Each one implements `DataCollector` (in `research/interfaces.py`) and returns a `CollectedData` result; `CollectDataStep` receives the list of collectors from `main.build_collectors` and merges their results without knowing what any source is. To add a data source, write a collector and add it to that list. A collector that raises only adds an issue to the company's limitations; a company fails when no collector returned a financial snapshot. Today Yahoo Finance supplies market and statement data (ratios and revenue growth are calculated in Python), and SEC EDGAR filings and configured RSS feeds supply additional evidence. Company and portfolio claims must cite collected source IDs, which are validated before reports are produced. LLM-generated text never supplies financial metric values.
 
@@ -89,7 +95,7 @@ Secrets live only in `.env` (see `.env.example`): `DATABASE_URL`, `POSTGRES_PASS
 
 ## Growth stock discovery
 
-`python main.py discover` (or `docker compose run --rm discover`) runs one discovery screen and exits; exit code 1 means the run failed. It shares nothing with the research pipeline except the database. The nine steps are: discover companies per theme (FMP company screener), filter the universe (exchange, market cap, average dollar volume, theme match), collect fundamentals (FMP statements, SEC EDGAR verification), normalize them, calculate growth metrics, screen, score, rank and persist.
+`python main.py discover` (or `docker compose run --rm discover`) runs one discovery screen and exits; exit code 1 means the run failed. It shares no business code with the research pipeline: only the database, the base models and the step runner in `core/`. The nine steps are: discover companies per theme (FMP company screener), filter the universe (exchange, market cap, average dollar volume, theme match), collect fundamentals (FMP statements, SEC EDGAR verification), normalize them, calculate growth metrics, screen, score, rank and persist.
 
 - Every number comes from provider data and is calculated in Python with `Decimal`; missing values stay missing. No LLM is involved.
 - Hard filters (`discovery.filters`) reject a company and store the reason. Soft preferences (`discovery.preferences`) are recorded per company but never reject it; negative earnings or free cash flow are not rejected.

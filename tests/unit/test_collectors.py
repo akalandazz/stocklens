@@ -231,3 +231,8 @@ def test_sec_collector_reports_a_failed_request_as_an_issue() -> None:
 
     assert data.filings == []
     assert data.issues == ["SEC filings could not be collected for SYM."]
+
+
+def test_sec_collector_needs_a_user_agent() -> None:
+    with pytest.raises(ValueError, match="User-Agent"):
+        SecFilingsCollector(" ", timeout_seconds=5)

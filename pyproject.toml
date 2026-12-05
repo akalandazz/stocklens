@@ -33,6 +33,7 @@ packages = [
     "ai.agents",
     "ai.clients",
     "collectors",
+    "core",
     "db",
     "discovery",
     "discovery.steps",

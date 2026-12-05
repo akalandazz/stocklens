@@ -20,9 +20,12 @@ class SecFilingsCollector(DataCollector):
     def __init__(
         self,
         user_agent: str,
+        *,
         timeout_seconds: float,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
+        if not user_agent.strip():
+            raise ValueError("SEC requests need a User-Agent with contact details")
         self._user_agent = user_agent
         self._timeout = timeout_seconds
         self._transport = transport

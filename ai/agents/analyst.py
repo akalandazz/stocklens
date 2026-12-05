@@ -66,7 +66,9 @@ SYSTEM_PROMPT = (
 
 
 class LLMAnalyst(CompanyAnalyst, PortfolioSynthesizer):
-    def __init__(self, client: LLMClient, investment_horizon: str) -> None:
+    def __init__(self, client: LLMClient, *, investment_horizon: str) -> None:
+        if not investment_horizon.strip():
+            raise ValueError("investment_horizon must not be empty")
         self._client = client
         self._investment_horizon = investment_horizon
 

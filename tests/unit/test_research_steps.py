@@ -5,31 +5,31 @@ from fakes import (
     FakeCollector,
     FakeNotifier,
     FakeRenderer,
-    FakeRepository,
+    FakeResearchRepository,
     FakeSnapshotCollector,
     FakeSynthesizer,
 )
 
-from research.models import CollectedData, CompanyResult, NewsItem, PipelineRun
+from research.models import CollectedData, CompanyResult, NewsItem, ResearchRun
 from research.steps.analyze import AnalyzeCompaniesStep
-from research.steps.base import RunContext
+from research.steps.base import ResearchContext
 from research.steps.collect import CollectDataStep
 from research.steps.notify import NotifyStep
 from research.steps.report import RenderReportStep
 from research.steps.synthesize import SynthesizePortfolioStep
 
 
-def _ctx(*tickers: str) -> RunContext:
-    return RunContext(run=PipelineRun(), tickers=list(tickers))
+def _ctx(*tickers: str) -> ResearchContext:
+    return ResearchContext(run=ResearchRun(), tickers=list(tickers))
 
 
-def _collect(ctx: RunContext, repository: FakeRepository) -> None:
+def _collect(ctx: ResearchContext, repository: FakeResearchRepository) -> None:
     thresholds = {"stale_data_hours": 4320, "market_data_stale_hours": 72}
     CollectDataStep([FakeSnapshotCollector()], repository, **thresholds).run(ctx)
 
 
-def _collected_and_analyzed(*tickers: str) -> RunContext:
-    repository = FakeRepository()
+def _collected_and_analyzed(*tickers: str) -> ResearchContext:
+    repository = FakeResearchRepository()
     ctx = _ctx(*tickers)
     _collect(ctx, repository)
     AnalyzeCompaniesStep(FakeAnalyst(), repository).run(ctx)
@@ -37,7 +37,7 @@ def _collected_and_analyzed(*tickers: str) -> RunContext:
 
 
 def test_collect_records_failures_and_keeps_going() -> None:
-    repository = FakeRepository()
+    repository = FakeResearchRepository()
     ctx = _ctx("FAIL", "OK")
 
     _collect(ctx, repository)
@@ -52,7 +52,7 @@ def test_collect_records_failures_and_keeps_going() -> None:
 def test_collect_treats_undated_snapshot_as_stale() -> None:
     ctx = _ctx("UNDATED")
 
-    _collect(ctx, FakeRepository())
+    _collect(ctx, FakeResearchRepository())
 
     bundle = ctx.bundles["UNDATED"]
     assert bundle.snapshot.stale is True
@@ -82,7 +82,7 @@ def test_synthesize_skips_the_model_when_nothing_completed() -> None:
     ctx.results["FAIL"] = CompanyResult(ticker="FAIL", status="failed", error="boom")
     synthesizer = FakeSynthesizer()
 
-    SynthesizePortfolioStep(synthesizer, "1-3").run(ctx)
+    SynthesizePortfolioStep(synthesizer, investment_horizon="1-3").run(ctx)
 
     assert synthesizer.calls == []
     assert any("No company analysis" in caveat for caveat in ctx.report.caveats)
@@ -92,7 +92,7 @@ def test_synthesize_skips_the_model_when_nothing_completed() -> None:
 def test_synthesize_merges_model_and_failure_caveats() -> None:
     ctx = _collected_and_analyzed("OK", "FAIL")
 
-    SynthesizePortfolioStep(FakeSynthesizer(), "1-3").run(ctx)
+    SynthesizePortfolioStep(FakeSynthesizer(), investment_horizon="1-3").run(ctx)
 
     assert ctx.report.comparative_assessment[0].source_ids == ["facts"]
     assert ctx.report.caveats[0] == "Model caveat"
@@ -108,7 +108,7 @@ def test_synthesize_merges_model_and_failure_caveats() -> None:
 def test_synthesize_falls_back_to_report_without_comparison(synthesizer) -> None:
     ctx = _collected_and_analyzed("OK")
 
-    SynthesizePortfolioStep(synthesizer, "1-3").run(ctx)
+    SynthesizePortfolioStep(synthesizer, investment_horizon="1-3").run(ctx)
 
     assert ctx.report.comparative_assessment == []
     assert any("synthesis unavailable" in caveat for caveat in ctx.report.caveats)
@@ -116,9 +116,9 @@ def test_synthesize_falls_back_to_report_without_comparison(synthesizer) -> None
 
 
 def test_report_renders_and_saves() -> None:
-    repository = FakeRepository()
+    repository = FakeResearchRepository()
     ctx = _collected_and_analyzed("OK")
-    SynthesizePortfolioStep(FakeSynthesizer(), "1-3").run(ctx)
+    SynthesizePortfolioStep(FakeSynthesizer(), investment_horizon="1-3").run(ctx)
 
     RenderReportStep(FakeRenderer(), repository).run(ctx)
 
@@ -128,14 +128,14 @@ def test_report_renders_and_saves() -> None:
 
 def test_report_without_a_report_raises() -> None:
     with pytest.raises(RuntimeError, match="No portfolio report"):
-        RenderReportStep(FakeRenderer(), FakeRepository()).run(_ctx("OK"))
+        RenderReportStep(FakeRenderer(), FakeResearchRepository()).run(_ctx("OK"))
 
 
 def test_notify_is_optional_and_sends_the_path() -> None:
     notifier = FakeNotifier()
     ctx = _collected_and_analyzed("OK")
-    SynthesizePortfolioStep(FakeSynthesizer(), "1-3").run(ctx)
-    RenderReportStep(FakeRenderer(), FakeRepository()).run(ctx)
+    SynthesizePortfolioStep(FakeSynthesizer(), investment_horizon="1-3").run(ctx)
+    RenderReportStep(FakeRenderer(), FakeResearchRepository()).run(ctx)
 
     NotifyStep(notifier).run(ctx)
 
@@ -143,10 +143,10 @@ def test_notify_is_optional_and_sends_the_path() -> None:
     assert notifier.sent == ["/tmp/report.html"]
 
 
-def _collect_with(collectors, *tickers: str) -> RunContext:
+def _collect_with(collectors, *tickers: str) -> ResearchContext:
     ctx = _ctx(*tickers)
     thresholds = {"stale_data_hours": 4320, "market_data_stale_hours": 72}
-    CollectDataStep(collectors, FakeRepository(), **thresholds).run(ctx)
+    CollectDataStep(collectors, FakeResearchRepository(), **thresholds).run(ctx)
     return ctx
 
 
@@ -193,4 +193,16 @@ def test_snapshot_collector_error_is_kept_in_the_failure() -> None:
 
 def test_collect_needs_at_least_one_collector() -> None:
     with pytest.raises(ValueError, match="at least one collector"):
-        CollectDataStep([], FakeRepository(), stale_data_hours=1, market_data_stale_hours=1)
+        CollectDataStep([], FakeResearchRepository(), stale_data_hours=1, market_data_stale_hours=1)
+
+
+def test_step_constructors_reject_invalid_configuration() -> None:
+    with pytest.raises(ValueError, match="at least 1"):
+        CollectDataStep(
+            [FakeSnapshotCollector()],
+            FakeResearchRepository(),
+            stale_data_hours=0,
+            market_data_stale_hours=72,
+        )
+    with pytest.raises(ValueError, match="investment_horizon"):
+        SynthesizePortfolioStep(FakeSynthesizer(), investment_horizon=" ")

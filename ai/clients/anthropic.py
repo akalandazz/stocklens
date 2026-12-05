@@ -27,6 +27,7 @@ class AnthropicClient(LLMClient):
     def __init__(
         self,
         api_key: str,
+        *,
         model: str,
         timeout_seconds: float,
         client: Anthropic | None = None,

@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from research.interfaces import CompanyAnalyst, ResearchRepository
 from research.models import CompanyResult, CompanyStatus
-from research.steps.base import RunContext, Step
+from research.steps.base import ResearchContext, ResearchStep
 from research.steps.common import record_company_failure
 from research.steps.validation import validate_analysis
 
 
-class AnalyzeCompaniesStep(Step):
+class AnalyzeCompaniesStep(ResearchStep):
     """Analyse every collected bundle, validate its citations, and save the analysis.
 
     Reads ``ctx.bundles``; writes a completed or failed ``ctx.results`` entry per bundle.
@@ -19,7 +19,7 @@ class AnalyzeCompaniesStep(Step):
         self._analyst = analyst
         self._repository = repository
 
-    def run(self, ctx: RunContext) -> None:
+    def run(self, ctx: ResearchContext) -> None:
         for ticker in ctx.tickers:
             bundle = ctx.bundles.get(ticker)
             if bundle is None:

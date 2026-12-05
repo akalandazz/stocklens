@@ -21,7 +21,7 @@ from collectors.sec import SecFilingsCollector
 from collectors.yahoo import YahooFinanceCollector
 from config import Settings
 from db.discovery_repository import PostgresDiscoveryRepository
-from db.research_repository import PostgresRepository
+from db.research_repository import PostgresResearchRepository
 from discovery.interfaces import DiscoveryRepository, FinancialDataProvider
 from discovery.pipeline import DiscoveryPipeline
 from discovery.steps.base import DiscoveryStep
@@ -41,9 +41,9 @@ from providers.fmp import FmpClient
 from providers.sec_edgar import SecEdgarClient
 from renderers.html import HtmlReportRenderer
 from research.interfaces import DataCollector, ResearchRepository
-from research.pipeline import Pipeline
+from research.pipeline import ResearchPipeline
 from research.steps.analyze import AnalyzeCompaniesStep
-from research.steps.base import Step
+from research.steps.base import ResearchStep
 from research.steps.collect import CollectDataStep
 from research.steps.notify import NotifyStep
 from research.steps.report import RenderReportStep
@@ -94,10 +94,16 @@ def build_collectors(settings: Settings) -> list[DataCollector]:
     ]
 
 
-def build_pipeline(settings: Settings, repository: ResearchRepository) -> Pipeline:
-    analyst = LLMAnalyst(build_llm_client(settings), settings.investment_horizon_years)
+def build_research_pipeline(settings: Settings, repository: ResearchRepository) -> ResearchPipeline:
+    """The research pipeline. Settings only this command needs are checked here, before any
+    adapter is built; settings both commands need are checked by ``Settings`` validators."""
+    if not settings.ticker_list:
+        raise ValueError("TICKERS must contain at least one ticker")
+    analyst = LLMAnalyst(
+        build_llm_client(settings), investment_horizon=settings.investment_horizon_years
+    )
     logger.info("Analysis provider configured", extra={"provider": settings.analysis_provider})
-    steps: list[Step] = [
+    steps: list[ResearchStep] = [
         CollectDataStep(
             build_collectors(settings),
             repository,
@@ -105,7 +111,7 @@ def build_pipeline(settings: Settings, repository: ResearchRepository) -> Pipeli
             market_data_stale_hours=settings.market_data_stale_hours,
         ),
         AnalyzeCompaniesStep(analyst, repository),
-        SynthesizePortfolioStep(analyst, settings.investment_horizon_years),
+        SynthesizePortfolioStep(analyst, investment_horizon=settings.investment_horizon_years),
         RenderReportStep(HtmlReportRenderer(settings.report_dir), repository),
     ]
     if settings.telegram_bot_token and settings.telegram_chat_id:
@@ -118,14 +124,15 @@ def build_pipeline(settings: Settings, repository: ResearchRepository) -> Pipeli
                 )
             )
         )
-    return Pipeline(steps, repository)
+    return ResearchPipeline(steps, repository)
 
 
 def build_discovery_pipeline(
     settings: Settings, repository: DiscoveryRepository
 ) -> DiscoveryPipeline:
-    """The growth stock discovery pipeline. It shares nothing with the research pipeline but
-    the database URL."""
+    """The growth stock discovery pipeline. Settings only this command needs are checked here,
+    before any adapter is built; settings both commands need are checked by ``Settings``
+    validators."""
     if settings.fmp_api_key is None:
         raise ValueError("FMP_API_KEY is required for python main.py discover")
     if not settings.discovery_themes:
@@ -211,9 +218,9 @@ def _discovery_run_config(settings: Settings) -> dict[str, Any]:
 
 
 def run_research(settings: Settings) -> int:
-    repository = PostgresRepository(settings.database_url)
+    repository = PostgresResearchRepository(settings.database_url)
     try:
-        ctx = build_pipeline(settings, repository).run(settings.ticker_list)
+        ctx = build_research_pipeline(settings, repository).run(settings.ticker_list)
     finally:
         repository.close()
     return 1 if ctx.run.status == RunStatus.FAILED else 0

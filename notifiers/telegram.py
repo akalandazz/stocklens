@@ -5,7 +5,9 @@ from research.models import PortfolioReport
 
 
 class TelegramNotifier(Notifier):
-    def __init__(self, bot_token: str, chat_id: str, timeout_seconds: float) -> None:
+    def __init__(self, bot_token: str, chat_id: str, *, timeout_seconds: float) -> None:
+        if not bot_token.strip() or not chat_id.strip():
+            raise ValueError("TelegramNotifier needs a bot token and a chat ID")
         self._bot_token = bot_token
         self._chat_id = chat_id
         self._timeout = timeout_seconds

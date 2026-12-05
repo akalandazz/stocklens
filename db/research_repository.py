@@ -17,13 +17,13 @@ from research.interfaces import ResearchRepository
 from research.models import (
     CompanyAnalysis,
     CompanySnapshot,
-    PipelineRun,
     PortfolioReport,
+    ResearchRun,
     SourceReference,
 )
 
 
-class PostgresRepository(ResearchRepository):
+class PostgresResearchRepository(ResearchRepository):
     def __init__(self, database_url: str) -> None:
         self._engine = create_engine(database_url, pool_pre_ping=True)
         self._sessions = sessionmaker(self._engine, expire_on_commit=False)
@@ -31,7 +31,7 @@ class PostgresRepository(ResearchRepository):
     def close(self) -> None:
         self._engine.dispose()
 
-    def save_run(self, run: PipelineRun) -> None:
+    def save_run(self, run: ResearchRun) -> None:
         with self._sessions.begin() as session:
             row = session.get(PipelineRunRow, run.id)
             if row is None:

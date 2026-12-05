@@ -4,13 +4,13 @@ import logging
 
 from research.interfaces import ResearchRepository
 from research.models import CompanyResult, CompanySnapshot, CompanyStatus
-from research.steps.base import RunContext
+from research.steps.base import ResearchContext
 
 logger = logging.getLogger(__name__)
 
 
 def record_company_failure(
-    ctx: RunContext,
+    ctx: ResearchContext,
     repository: ResearchRepository,
     ticker: str,
     exc: Exception,

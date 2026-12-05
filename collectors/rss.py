@@ -28,6 +28,7 @@ class RssNewsCollector(DataCollector):
     def __init__(
         self,
         feeds: list[str],
+        *,
         timeout_seconds: float,
         news_max_age_days: int,
         transport: httpx.BaseTransport | None = None,

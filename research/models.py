@@ -135,7 +135,7 @@ class PortfolioReport(ResearchModel):
     caveats: list[str] = Field(default_factory=list)
 
 
-class PipelineRun(ResearchModel):
+class ResearchRun(ResearchModel):
     id: UUID = Field(default_factory=uuid4)
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     finished_at: datetime | None = None

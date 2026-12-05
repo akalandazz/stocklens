@@ -1,8 +1,8 @@
 import pytest
-from fakes import FakeDiscoveryRepository, FakeRepository
+from fakes import FakeDiscoveryRepository, FakeResearchRepository
 
 from config import Settings
-from main import build_discovery_pipeline, build_pipeline, main
+from main import build_discovery_pipeline, build_research_pipeline, main
 
 THEMES = [{"name": "robotics", "industries": ["Industrial - Machinery"]}]
 SEC_AGENT = "StockLens research team@stocklens.test"
@@ -22,7 +22,9 @@ def _clear_env(monkeypatch) -> None:
 
 
 def _step_names(**settings) -> list[str]:
-    pipeline = build_pipeline(Settings(_env_file=None, **settings), FakeRepository())
+    pipeline = build_research_pipeline(
+        Settings(_env_file=None, **settings), FakeResearchRepository()
+    )
     return [step.name for step in pipeline._steps]
 
 
@@ -37,6 +39,13 @@ def _discovery_settings(**values) -> Settings:
 
 def test_pipeline_runs_the_steps_in_order() -> None:
     assert _step_names() == ["collect", "analyze", "synthesize", "report"]
+
+
+def test_research_needs_at_least_one_ticker() -> None:
+    settings = Settings(_env_file=None, tickers=" , ")
+
+    with pytest.raises(ValueError, match="at least one ticker"):
+        build_research_pipeline(settings, FakeResearchRepository())
 
 
 def test_notify_step_is_added_only_when_telegram_is_configured() -> None:
