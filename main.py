@@ -11,6 +11,7 @@ import sys
 from ai.agents.analyst import LLMAnalyst
 from ai.clients.anthropic import AnthropicClient
 from ai.clients.base import LLMClient
+from ai.clients.deepseek import DeepSeekClient
 from ai.clients.ollama import OllamaClient
 from collectors.rss import RssNewsCollector
 from collectors.sec import SecFilingsCollector
@@ -40,6 +41,15 @@ def build_llm_client(settings: Settings) -> LLMClient:
             api_key=settings.anthropic_api_key.get_secret_value(),
             model=settings.anthropic_model,
             timeout_seconds=settings.anthropic_timeout_seconds,
+        )
+    if settings.analysis_provider == "deepseek":
+        assert settings.deepseek_api_key is not None  # enforced by Settings validation
+        return DeepSeekClient(
+            api_key=settings.deepseek_api_key.get_secret_value(),
+            model=settings.deepseek_model,
+            timeout_seconds=settings.deepseek_timeout_seconds,
+            base_url=settings.deepseek_base_url,
+            thinking=settings.deepseek_thinking,
         )
     return OllamaClient(
         base_url=settings.ollama_base_url,

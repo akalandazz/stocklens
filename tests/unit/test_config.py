@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from ai.clients.anthropic import AnthropicClient
+from ai.clients.deepseek import DeepSeekClient
 from ai.clients.ollama import OllamaClient
 from config import Settings
 from main import build_llm_client
@@ -16,6 +17,9 @@ def _clear_provider_env(monkeypatch) -> None:
     for name in (
         "ANALYSIS_PROVIDER",
         "ANTHROPIC_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "DEEPSEEK_MODEL",
+        "DEEPSEEK_THINKING",
         "OLLAMA_BASE_URL",
         "OLLAMA_MODEL",
         "TELEGRAM_BOT_TOKEN",
@@ -38,6 +42,18 @@ def test_anthropic_provider_requires_api_key() -> None:
 def test_anthropic_provider_builds_anthropic_client() -> None:
     settings = _settings(analysis_provider="anthropic", anthropic_api_key="key")
     assert isinstance(build_llm_client(settings), AnthropicClient)
+
+
+def test_deepseek_provider_requires_api_key() -> None:
+    with pytest.raises(ValidationError, match="DEEPSEEK_API_KEY is required"):
+        _settings(analysis_provider="deepseek", deepseek_api_key="  ")
+
+
+def test_deepseek_provider_builds_deepseek_client() -> None:
+    settings = _settings(analysis_provider="deepseek", deepseek_api_key="key")
+    client = build_llm_client(settings)
+    assert isinstance(client, DeepSeekClient)
+    assert client.model == "deepseek-flash"
 
 
 def test_unknown_provider_is_rejected() -> None:
