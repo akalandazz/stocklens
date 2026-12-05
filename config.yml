@@ -92,38 +92,47 @@ discovery:
     # industries/sectors use FMP's names. When description_keywords is set, a listed
     # company stays in the theme only if its description mentions one of them.
     # include_symbols are always added to the theme.
+    #
+    # FMP free (Basic) plan: company-screener returns HTTP 402, so themes have no
+    # industries/sectors (which skips the screener) and list their companies in
+    # include_symbols instead. Configured symbols bypass the keyword test. On a paid plan,
+    # restore the industries lists to screen by industry again:
+    #   ai_semiconductors:     [Semiconductors, Computer Hardware, "Hardware, Equipment & Parts", Communication Equipment]
+    #   robotics_automation:   [Industrial - Machinery, Electrical Equipment & Parts, Medical - Instruments & Supplies, Computer Hardware]
+    #   healthcare_technology: [Medical - Healthcare Information Services, Medical - Devices, Medical - Instruments & Supplies, Medical - Diagnostics & Research]
+    # The free plan also serves financial statements only for a fixed sample of symbols
+    # (others fail with "requires a higher plan"); profiles work for any symbol. Every
+    # include_symbols entry below was checked against FMP on 2026-12-06. Not available on the
+    # free plan: MRVL, MU, QCOM, SMCI, LRCX, AVGO, ARM, ISRG, ROK, TER, SYM, ZBRA, PRCT, AME,
+    # HON, DE, VEEV, ILMN, TDOC, HIMS, TEM, PODD, GEHC, RMD, ABT, MDT, TMO.
+    # On a paid plan, these lists can come back:
+    #   ai_semiconductors:     [NVDA, AMD, MRVL, MU, QCOM, SMCI, LRCX]
+    #   robotics_automation:   [ISRG, ROK, TER, SYM, ZBRA, PRCT, AME]
+    #   healthcare_technology: [VEEV, ILMN, TDOC, HIMS, TEM, PODD, GEHC, RMD]
+    # Free-plan budget is 250 calls/day; one run costs 1 profile + 3 statement calls per
+    # symbol (16 symbols ~ 64 calls).
     themes:
       - name: ai_semiconductors
-        industries: [Semiconductors, Computer Hardware, "Hardware, Equipment & Parts", Communication Equipment]
+        industries: []
         description_keywords: [semiconductor, semiconductors, artificial intelligence, AI, data center, data centers, GPU, GPUs, accelerated computing, networking, chips]
-        include_symbols: []
+        include_symbols: [NVDA, AMD, INTC, TSM, CSCO, PLTR]
       - name: robotics_automation
-        industries: [Industrial - Machinery, Electrical Equipment & Parts, Medical - Instruments & Supplies, Computer Hardware]
+        industries: []
         description_keywords: [robot, robots, robotic, robotics, automation, autonomous, machine vision, motion control]
-        include_symbols: []
-      - name: cybersecurity
-        industries: [Software - Infrastructure, Software - Application, Information Technology Services]
-        description_keywords: [cybersecurity, security, zero trust, identity, threat, endpoint protection, firewall]
-        include_symbols: []
-      - name: cloud_enterprise_software
-        industries: [Software - Infrastructure, Software - Application]
-        description_keywords: [cloud, SaaS, software-as-a-service, subscription, enterprise software]
-        include_symbols: []
+        include_symbols: [TSLA, AMZN, GM, RIVN, LMT]
       - name: healthcare_technology
-        industries: [Medical - Healthcare Information Services, Medical - Devices, Medical - Instruments & Supplies, Medical - Diagnostics & Research]
+        industries: []
         description_keywords: [digital health, software, telehealth, analytics, robotic, artificial intelligence, AI, genomic, sequencing, platform]
-        include_symbols: []
-      - name: energy_infrastructure
-        industries: [Renewable Utilities, Solar, Electrical Equipment & Parts, Engineering & Construction, Regulated Electric, Independent Power Producers]
-        description_keywords: [grid, power, energy storage, transmission, solar, renewable, electrification, nuclear, data center, data centers]
-        include_symbols: []
+        include_symbols: [JNJ, UNH, MRNA, HCA, PFE]
 
   # Hard eligibility filters: failing one rejects the company, with the reason stored.
   filters:
     min_market_cap_usd: 300000000
     min_avg_dollar_volume_usd: 1000000
     min_history_years: 3
-    max_filing_age_days: 200
+    # Free plan has annual statements only, so the newest filing is the last 10-K/20-F and
+    # can be up to ~13 months old. Use 200 on a paid plan with quarterly_periods > 0.
+    max_filing_age_days: 400
 
   # Soft growth preferences: recorded per company, never a reason to reject.
   # Negative earnings or free cash flow are never rejected.
@@ -135,7 +144,7 @@ discovery:
 
   collection:
     annual_periods: 5        # 4 are needed for a 3-year CAGR
-    quarterly_periods: 8
+    quarterly_periods: 0     # free plan: quarterly statements are not included (8 on a paid plan)
     # Most eligible companies (largest first) whose statements are fetched per run.
     batch_size: 40
 
