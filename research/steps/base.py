@@ -17,7 +17,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-from models import CompanyResult, PipelineRun, PortfolioReport, ResearchBundle
+from research.models import CompanyResult, PipelineRun, PortfolioReport, ResearchBundle
 
 
 @dataclass

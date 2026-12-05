@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from interfaces import ReportRenderer, ResearchRepository
-from steps.base import RunContext, Step
+from research.interfaces import ReportRenderer, ResearchRepository
+from research.steps.base import RunContext, Step
 
 
 class RenderReportStep(Step):

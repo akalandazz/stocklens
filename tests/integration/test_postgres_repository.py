@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import create_engine, select
 
 from db.discovery_repository import PostgresDiscoveryRepository
-from db.repository import PostgresRepository
+from db.research_repository import PostgresRepository
 from db.tables import Base, DiscoveryFinancialPeriodRow
 from discovery.models import (
     Candidate,
@@ -24,7 +24,8 @@ from discovery.models import (
     ScoreType,
 )
 from discovery.scoring import SCORING_VERSION
-from models import PipelineRun, RunStatus
+from models import RunStatus
+from research.models import PipelineRun
 
 DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(

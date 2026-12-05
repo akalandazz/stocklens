@@ -3,10 +3,10 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
-from interfaces import DataCollector, ResearchRepository
-from models import CompanySnapshot, NewsItem, ResearchBundle, SourceReference
-from steps.base import RunContext, Step
-from steps.common import record_company_failure
+from research.interfaces import DataCollector, ResearchRepository
+from research.models import CompanySnapshot, NewsItem, ResearchBundle, SourceReference
+from research.steps.base import RunContext, Step
+from research.steps.common import record_company_failure
 
 logger = logging.getLogger(__name__)
 

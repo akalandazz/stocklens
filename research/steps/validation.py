@@ -1,6 +1,6 @@
 import re
 
-from models import (
+from research.models import (
     CompanyAnalysis,
     CompanyResult,
     ResearchBundle,

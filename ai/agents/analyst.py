@@ -9,8 +9,8 @@ import time
 from typing import Any
 
 from ai.clients.base import LLMClient
-from interfaces import CompanyAnalyst, PortfolioSynthesizer
-from models import (
+from research.interfaces import CompanyAnalyst, PortfolioSynthesizer
+from research.models import (
     CompanyAnalysis,
     CompanyResult,
     PortfolioAssessment,

@@ -8,8 +8,8 @@ from urllib.parse import quote
 import yfinance as yf
 
 from collectors.common import source_id
-from interfaces import DataCollector
-from models import CollectedData, CompanySnapshot, SourceReference
+from research.interfaces import DataCollector
+from research.models import CollectedData, CompanySnapshot, SourceReference
 
 logger = logging.getLogger(__name__)
 

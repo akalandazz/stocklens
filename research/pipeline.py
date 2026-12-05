@@ -6,9 +6,10 @@ import logging
 import time
 from datetime import UTC, datetime
 
-from interfaces import ResearchRepository
-from models import PipelineRun, RunStatus
-from steps.base import RunContext, Step
+from models import RunStatus
+from research.interfaces import ResearchRepository
+from research.models import PipelineRun
+from research.steps.base import RunContext, Step
 
 logger = logging.getLogger(__name__)
 

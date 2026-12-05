@@ -10,13 +10,13 @@ from fakes import (
     FakeSynthesizer,
 )
 
-from models import CollectedData, CompanyResult, NewsItem, PipelineRun
-from steps.analyze import AnalyzeCompaniesStep
-from steps.base import RunContext
-from steps.collect import CollectDataStep
-from steps.notify import NotifyStep
-from steps.report import RenderReportStep
-from steps.synthesize import SynthesizePortfolioStep
+from research.models import CollectedData, CompanyResult, NewsItem, PipelineRun
+from research.steps.analyze import AnalyzeCompaniesStep
+from research.steps.base import RunContext
+from research.steps.collect import CollectDataStep
+from research.steps.notify import NotifyStep
+from research.steps.report import RenderReportStep
+from research.steps.synthesize import SynthesizePortfolioStep
 
 
 def _ctx(*tickers: str) -> RunContext:

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import logging
 
-from interfaces import ResearchRepository
-from models import CompanyResult, CompanySnapshot, CompanyStatus
-from steps.base import RunContext
+from research.interfaces import ResearchRepository
+from research.models import CompanyResult, CompanySnapshot, CompanyStatus
+from research.steps.base import RunContext
 
 logger = logging.getLogger(__name__)
 

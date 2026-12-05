@@ -8,7 +8,7 @@ from anthropic import Anthropic, BadRequestError
 from ai.agents.analyst import CLAIM_SECTIONS, CLAIMS_SCHEMA, PORTFOLIO_SCHEMA, LLMAnalyst
 from ai.clients.anthropic import FALLBACK_BETA, MAX_TOKENS, AnthropicClient
 from ai.clients.base import LLMResponseError
-from models import CompanySnapshot, ResearchBundle, SourceReference
+from research.models import CompanySnapshot, ResearchBundle, SourceReference
 
 VALID_ANALYSIS = {
     section: [{"text": "Qualitative claim.", "source_ids": ["facts"]}] for section in CLAIM_SECTIONS

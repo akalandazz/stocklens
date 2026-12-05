@@ -1,7 +1,7 @@
 import httpx
 
-from interfaces import Notifier
-from models import PortfolioReport
+from research.interfaces import Notifier
+from research.models import PortfolioReport
 
 
 class TelegramNotifier(Notifier):

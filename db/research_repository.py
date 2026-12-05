@@ -13,8 +13,8 @@ from db.tables import (
     PortfolioReportRow,
     SourceReferenceRow,
 )
-from interfaces import ResearchRepository
-from models import (
+from research.interfaces import ResearchRepository
+from research.models import (
     CompanyAnalysis,
     CompanySnapshot,
     PipelineRun,

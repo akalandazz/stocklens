@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import logging
 
-from interfaces import PortfolioSynthesizer
-from models import PortfolioAssessment, PortfolioReport
-from steps.base import RunContext, Step
-from steps.validation import validate_portfolio_citations
+from research.interfaces import PortfolioSynthesizer
+from research.models import PortfolioAssessment, PortfolioReport
+from research.steps.base import RunContext, Step
+from research.steps.validation import validate_portfolio_citations
 
 logger = logging.getLogger(__name__)
 

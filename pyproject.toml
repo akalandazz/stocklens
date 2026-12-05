@@ -27,7 +27,7 @@ dev = ["pytest>=8,<9", "ruff>=0.9,<1"]
 stocklens-research = "main:main"
 
 [tool.setuptools]
-py-modules = ["main", "pipeline", "interfaces", "config", "log_setup", "models"]
+py-modules = ["main", "config", "log_setup", "models"]
 packages = [
     "ai",
     "ai.agents",
@@ -39,7 +39,8 @@ packages = [
     "notifiers",
     "providers",
     "renderers",
-    "steps",
+    "research",
+    "research.steps",
 ]
 
 [tool.setuptools.package-data]

@@ -8,13 +8,13 @@ from fakes import (
     FakeSynthesizer,
 )
 
-from pipeline import Pipeline
-from steps.analyze import AnalyzeCompaniesStep
-from steps.base import RunContext, Step
-from steps.collect import CollectDataStep
-from steps.notify import NotifyStep
-from steps.report import RenderReportStep
-from steps.synthesize import SynthesizePortfolioStep
+from research.pipeline import Pipeline
+from research.steps.analyze import AnalyzeCompaniesStep
+from research.steps.base import RunContext, Step
+from research.steps.collect import CollectDataStep
+from research.steps.notify import NotifyStep
+from research.steps.report import RenderReportStep
+from research.steps.synthesize import SynthesizePortfolioStep
 
 
 def _pipeline(

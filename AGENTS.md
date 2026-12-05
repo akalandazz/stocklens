@@ -29,7 +29,7 @@ These are hard rules. A change that breaks one is wrong even if the tests pass.
 2. Never let LLM text supply financial numbers. Metrics, ratios and growth come only from
    collector data and are computed in Python. Never weaken `validate_qualitative_claims`,
    citation checks, `minItems: 1` on `source_ids` or `additionalProperties: false` in schemas,
-   and never catch validation errors to make a run pass (`steps/validation.py`,
+   and never catch validation errors to make a run pass (`research/steps/validation.py`,
    `ai/agents/analyst.py`).
 3. Never let the analyst fill `CompanyAnalysis.sources`; the pipeline attaches them after
    validation. Never accept a citation that is not a collected source ID.
@@ -42,11 +42,11 @@ These are hard rules. A change that breaks one is wrong even if the tests pass.
 6. Never make a step call another step, read another step's private state, or share data
    outside `RunContext`.
 7. Never let one company's failure raise out of a step. Record it with
-   `steps/common.py::record_company_failure` and continue.
+   `research/steps/common.py::record_company_failure` and continue.
 8. Never add threads, `asyncio`, sleeps, retries, backoff loops or background schedulers to
    steps, collectors or clients. A failed request fails; the next scheduled run tries again.
 9. Never make a step or analyst depend on a concrete class (`PostgresRepository`,
-   `OllamaClient`, `YahooFinanceCollector`, ...). Depend on the ABC in `interfaces.py` or
+   `OllamaClient`, `YahooFinanceCollector`, ...). Depend on the ABC in `research/interfaces.py` or
    `ai/clients/base.py`.
 10. Never put provider-specific logic in `LLMAnalyst`, or prompts and schemas in a provider
     client.
@@ -74,7 +74,8 @@ These are hard rules. A change that breaks one is wrong even if the tests pass.
     use `--no-verify` to get a change through.
 18. Never refactor, rename or reformat code outside the task, add backward-compatibility shims,
     or add abstractions "for later". Keep the diff about the task.
-19. Never change a contract in `interfaces.py` or `models.py` without updating, in the same
+19. Never change a contract in `research/interfaces.py`, `research/models.py` or the shared
+    `models.py` without updating, in the same
     change, every implementation, the fakes, the repository, the renderer and the tests.
 
 ## 3. Architecture style
@@ -82,15 +83,17 @@ These are hard rules. A change that breaks one is wrong even if the tests pass.
 **Ports and adapters around a fixed step pipeline, with a single composition root.**
 
 ```text
-models.py            Pydantic business contracts (no I/O, no dependencies on other layers)
+models.py                Shared by both run types: ResearchModel base, RunStatus. Nothing else
    ▲
-interfaces.py        Ports: DataCollector, CompanyAnalyst, PortfolioSynthesizer,
-ai/clients/base.py          ResearchRepository, ReportRenderer, Notifier, LLMClient
+research/models.py       Pydantic business contracts (no I/O, no dependencies on other layers)
    ▲
-steps/               Use-case logic. Depends only on models + ports (+ steps/validation.py)
-ai/agents/analyst.py LLMAnalyst: prompts, schemas, parsing. Implements CompanyAnalyst and
-                     PortfolioSynthesizer on top of any LLMClient
-pipeline.py          Runs the steps, decides the run status
+research/interfaces.py   Ports: DataCollector, CompanyAnalyst, PortfolioSynthesizer,
+ai/clients/base.py              ResearchRepository, ReportRenderer, Notifier, LLMClient
+   ▲
+research/steps/          Use-case logic. Depends only on models + ports (+ validation.py)
+ai/agents/analyst.py     LLMAnalyst: prompts, schemas, parsing. Implements CompanyAnalyst and
+                         PortfolioSynthesizer on top of any LLMClient
+research/pipeline.py     Runs the steps, decides the run status
    ▲
 collectors/ ai/clients/ db/ renderers/ notifiers/    Adapters: implement one port each
    ▲
@@ -98,8 +101,9 @@ main.py              Composition root: the only place that reads Settings and bu
 config.py            Settings (read only by main.py)
 ```
 
-Imports point up the diagram only. `steps/` never imports from `collectors/`, `ai/clients/`,
-`db/`, `renderers/`, `notifiers/`, `config` or `main`. Adapters never import `steps/`.
+Imports point up the diagram only. `research/` never imports from `collectors/`, `ai/clients/`,
+`db/`, `renderers/`, `notifiers/`, `config` or `main`. Adapters never import `research/steps/`.
+The research adapters live outside the package, as `providers/` does for discovery.
 
 ### Run flow
 
@@ -107,13 +111,13 @@ Imports point up the diagram only. `steps/` never imports from `collectors/`, `a
 
 | Step | Reads | Writes | Critical |
 |---|---|---|---|
-| `CollectDataStep` (`steps/collect.py`) | `ctx.tickers` | `ctx.bundles`, failed `ctx.results` | yes |
-| `AnalyzeCompaniesStep` (`steps/analyze.py`) | `ctx.bundles` | `ctx.results` | yes |
-| `SynthesizePortfolioStep` (`steps/synthesize.py`) | `ctx.results` | `ctx.report` | yes |
-| `RenderReportStep` (`steps/report.py`) | `ctx.report` | `ctx.report_path` | yes |
-| `NotifyStep` (`steps/notify.py`), only if Telegram token and chat ID are set | `ctx.report`, `ctx.report_path` | — | no |
+| `CollectDataStep` (`research/steps/collect.py`) | `ctx.tickers` | `ctx.bundles`, failed `ctx.results` | yes |
+| `AnalyzeCompaniesStep` (`research/steps/analyze.py`) | `ctx.bundles` | `ctx.results` | yes |
+| `SynthesizePortfolioStep` (`research/steps/synthesize.py`) | `ctx.results` | `ctx.report` | yes |
+| `RenderReportStep` (`research/steps/report.py`) | `ctx.report` | `ctx.report_path` | yes |
+| `NotifyStep` (`research/steps/notify.py`), only if Telegram token and chat ID are set | `ctx.report`, `ctx.report_path` | — | no |
 
-Run status (`pipeline.py::_finish`): **FAILED** if a critical step raised or no company
+Run status (`research/pipeline.py::_finish`): **FAILED** if a critical step raised or no company
 completed; **PARTIAL** if any ticker failed or `ctx.issues` is non-empty; otherwise
 **COMPLETED**. `main()` exits with code 1 only for FAILED.
 
@@ -122,7 +126,7 @@ completed; **PARTIAL** if any ticker failed or `ctx.issues` is non-empty; otherw
 | Level | What happens | Where |
 |---|---|---|
 | One collector for one ticker raises | Logged at WARNING, added to the bundle's limitations; the ticker continues | `CollectDataStep._collect` |
-| One company fails (no snapshot, LLM error, validation error, save error) | `record_company_failure`: failed `CompanyResult`, saved, next ticker | `steps/common.py` |
+| One company fails (no snapshot, LLM error, validation error, save error) | `record_company_failure`: failed `CompanyResult`, saved, next ticker | `research/steps/common.py` |
 | A step raises | Critical: run stops, FAILED. Non-critical: added to `ctx.issues`, run continues | `Pipeline._run_step` |
 
 Synthesis failure is handled inside its step: the report is still built without a comparative
@@ -139,9 +143,8 @@ statements), `providers/sec_edgar.py` (verification), `db/discovery_repository.p
 `main.build_discovery_pipeline`. Steps: discover companies → filter universe → collect
 fundamentals → normalize → growth metrics → screen → score → rank → persist.
 
-- `discovery/` never imports `steps/`, `pipeline.py`, `interfaces.py` or the research
-  adapters, and the research code never imports `discovery/`. Shared: `models.RunStatus` and
-  `models.ResearchModel` only.
+- `discovery/` never imports `research/` or the research adapters, and `research/` never
+  imports `discovery/`. Shared: the top-level `models.py` (`ResearchModel`, `RunStatus`) only.
 - No LLM, no network in the pure modules. Every number is a `Decimal` computed from provider
   data; a missing value stays `None` and lowers coverage instead of being guessed.
 - Hard filters reject with a stored `RejectionReason`; soft preferences are recorded and never
@@ -157,7 +160,7 @@ fundamentals → normalize → growth metrics → screen → score → rank → 
 
 ## 4. Rules to follow
 
-### 4.1 Step contract (`steps/base.py`)
+### 4.1 Step contract (`research/steps/base.py`)
 1. Steps share data only through `RunContext`; a step never calls another step.
 2. Constructors take service interfaces and plain values only: no `Settings`, no concrete
    adapters, no I/O. Validate arguments in the constructor (see `CollectDataStep`).
@@ -178,10 +181,10 @@ fundamentals → normalize → growth metrics → screen → score → rank → 
   `(result_dict, stats_dict)`. They stream, use `parse_json_object`, and raise
   `LLMResponseError` for refusal, truncation or bad JSON. If a provider cannot enforce a
   schema, the client adds the schema to the system prompt (see `ai/clients/deepseek.py`).
-- Business data crossing layers is a Pydantic model from `models.py` that subclasses
+- Business data crossing layers is a Pydantic model from `research/models.py` that subclasses
   `ResearchModel` (`extra="forbid"`). Don't pass raw dicts between layers.
 
-### 4.3 Grounding (`steps/validation.py`)
+### 4.3 Grounding (`research/steps/validation.py`)
 - Every company and portfolio claim cites at least one source ID that was collected for that
   run. Unknown IDs fail validation.
 - Claim text is qualitative: digits, `% $ € £`, and words like *percent, bps, million,
@@ -251,7 +254,7 @@ Each recipe lists everything that must change together.
 4. Tests: `tests/unit/test_<name>.py` (mocked transport) and `tests/unit/test_main.py`.
 
 **Add a pipeline step**
-1. `steps/<name>.py`: subclass `Step`, set `name` (and `critical` if optional), document
+1. `research/steps/<name>.py`: subclass `Step`, set `name` (and `critical` if optional), document
    which `ctx` fields it reads/writes. Add `RunContext` fields only if needed.
 2. Wire it in `main.build_pipeline` at the correct position.
 3. Tests in `tests/unit/test_steps.py` using fakes; add a pipeline-status test if it changes
@@ -264,7 +267,7 @@ Each recipe lists everything that must change together.
 3. Read it in `main.py` and pass the plain value into the constructor that needs it.
 
 **Change a model or the DB schema**
-1. `models.py` → `db/tables.py` → new Alembic migration → `db/repository.py` →
+1. `research/models.py` → `db/tables.py` → new Alembic migration → `db/research_repository.py` →
    `renderers/html.py` (if shown) → `tests/unit/fakes.py` → tests.
 
 **Add a discovery data provider**

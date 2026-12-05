@@ -10,8 +10,8 @@ import feedparser
 import httpx
 
 from collectors.common import is_http_url, source_id
-from interfaces import DataCollector
-from models import CollectedData, NewsItem
+from research.interfaces import DataCollector
+from research.models import CollectedData, NewsItem
 
 logger = logging.getLogger(__name__)
 

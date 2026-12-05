@@ -2,7 +2,7 @@ from typing import Any, ClassVar
 
 from ai.agents.analyst import PORTFOLIO_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
 from ai.clients.base import LLMClient
-from models import CompanyResult
+from research.models import CompanyResult
 
 
 class FakeClient(LLMClient):

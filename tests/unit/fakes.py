@@ -23,7 +23,7 @@ from discovery.models import (
     Provenance,
     UniverseQuery,
 )
-from interfaces import (
+from research.interfaces import (
     CompanyAnalyst,
     DataCollector,
     Notifier,
@@ -31,7 +31,7 @@ from interfaces import (
     ReportRenderer,
     ResearchRepository,
 )
-from models import (
+from research.models import (
     CollectedData,
     CompanyAnalysis,
     CompanyResult,

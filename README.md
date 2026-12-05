@@ -8,20 +8,24 @@ Contributors and coding agents: the rules for changing this code are in [AGENTS.
 
 ```text
 main.py                Entry point: `python main.py [research|discover]`, one run, then exit
-pipeline.py            Pipeline: runs the steps in order and records the run
-steps/
-  base.py               Step contract (abstract Step + RunContext) and its rules
-  collect.py            CollectDataStep: runs every collector, merges, flags staleness
-  analyze.py            AnalyzeCompaniesStep: LLM analysis + citation validation
-  synthesize.py         SynthesizePortfolioStep: comparative assessment and caveats
-  report.py             RenderReportStep: HTML report, saved to PostgreSQL
-  notify.py             NotifyStep: optional Telegram message
-  validation.py         Citation, ticker and qualitative-claim validation
+models.py              Base model and RunStatus shared by research and discovery
+research/              Cited company research (python main.py research)
+  models.py             Pydantic business contracts
+  interfaces.py         Abstract interfaces the steps depend on
+  pipeline.py           Pipeline: runs the steps in order and records the run
+  steps/
+    base.py             Step contract (abstract Step + RunContext) and its rules
+    collect.py          CollectDataStep: runs every collector, merges, flags staleness
+    analyze.py          AnalyzeCompaniesStep: LLM analysis + citation validation
+    synthesize.py       SynthesizePortfolioStep: comparative assessment and caveats
+    report.py           RenderReportStep: HTML report, saved to PostgreSQL
+    notify.py           NotifyStep: optional Telegram message
+    validation.py       Citation, ticker and qualitative-claim validation
 ai/
   agents/
     analyst.py          Prompts, output schemas, analysis and synthesis over any LLMClient
   clients/
-    base.py             LLMClient interface every provider implements
+    base.py           LLMClient interface every provider implements
     streaming.py        StreamLogger: logs streamed model output as it arrives
     ollama.py           LLMClient for a local Ollama model (streamed)
     anthropic.py        LLMClient for Claude (streamed)
@@ -33,15 +37,13 @@ collectors/
   common.py             Shared URL and source-ID helpers
 db/
   tables.py             SQLAlchemy table definitions
-  repository.py         PostgreSQL repository
+  research_repository.py  PostgreSQL repository for research runs
   migrations/           Alembic migrations
 renderers/
   html.py               HtmlReportRenderer: the HTML report
   templates/report.html Page layout and styles
 notifiers/
   telegram.py           TelegramNotifier: the Telegram message
-interfaces.py           Abstract interfaces the steps depend on
-models.py               Pydantic business contracts
 discovery/              Growth stock discovery (independent of the research pipeline)
   models.py             Decimal domain models with provenance
   interfaces.py         Ports: universe, market data, financial data, repository
@@ -58,9 +60,9 @@ providers/
 db/discovery_repository.py  PostgreSQL repository for discovery runs
 ```
 
-`Pipeline` runs a fixed list of `Step` objects in order, once. Every step subclasses the abstract `Step` in `steps/base.py` and follows its rules: steps share data only through `RunContext`, take service interfaces (never concrete adapters or `Settings`) in their constructor, record a company's failure as a failed result instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every service inherits an interface from `interfaces.py` (LLM providers from `ai/clients/base.py`), so a missing method fails when the object is created.
+`Pipeline` runs a fixed list of `Step` objects in order, once. Every step subclasses the abstract `Step` in `research/steps/base.py` and follows its rules: steps share data only through `RunContext`, take service interfaces (never concrete adapters or `Settings`) in their constructor, record a company's failure as a failed result instead of raising, and are synchronous. If a critical step raises, the run stops and is marked failed; an optional step (`NotifyStep`) only adds an issue. Every service inherits an interface from `research/interfaces.py` (LLM providers from `ai/clients/base.py`), so a missing method fails when the object is created.
 
-The analysis model is chosen with `ai.provider` in `config.yml`: `ollama` (default), `anthropic` or `deepseek`. Either way `LLMAnalyst` builds the prompts and parses the structured output; the provider is a small `LLMClient`. Data comes from pluggable collectors. Each one implements `DataCollector` (in `interfaces.py`) and returns a `CollectedData` result; `CollectDataStep` receives the list of collectors from `main.build_collectors` and merges their results without knowing what any source is. To add a data source, write a collector and add it to that list. A collector that raises only adds an issue to the company's limitations; a company fails when no collector returned a financial snapshot. Today Yahoo Finance supplies market and statement data (ratios and revenue growth are calculated in Python), and SEC EDGAR filings and configured RSS feeds supply additional evidence. Company and portfolio claims must cite collected source IDs, which are validated before reports are produced. LLM-generated text never supplies financial metric values.
+The analysis model is chosen with `ai.provider` in `config.yml`: `ollama` (default), `anthropic` or `deepseek`. Either way `LLMAnalyst` builds the prompts and parses the structured output; the provider is a small `LLMClient`. Data comes from pluggable collectors. Each one implements `DataCollector` (in `research/interfaces.py`) and returns a `CollectedData` result; `CollectDataStep` receives the list of collectors from `main.build_collectors` and merges their results without knowing what any source is. To add a data source, write a collector and add it to that list. A collector that raises only adds an issue to the company's limitations; a company fails when no collector returned a financial snapshot. Today Yahoo Finance supplies market and statement data (ratios and revenue growth are calculated in Python), and SEC EDGAR filings and configured RSS feeds supply additional evidence. Company and portfolio claims must cite collected source IDs, which are validated before reports are produced. LLM-generated text never supplies financial metric values.
 
 Tickers are processed one after another. A ticker that fails is kept as an explicit report entry while the others continue. Missing fields are printed as unavailable; financial statements older than `STALE_DATA_HOURS` are flagged. Portfolio comparisons cite their source references and do not allocate a budget or issue a buy recommendation.
 

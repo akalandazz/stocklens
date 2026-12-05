@@ -21,7 +21,7 @@ from collectors.sec import SecFilingsCollector
 from collectors.yahoo import YahooFinanceCollector
 from config import Settings
 from db.discovery_repository import PostgresDiscoveryRepository
-from db.repository import PostgresRepository
+from db.research_repository import PostgresRepository
 from discovery.interfaces import DiscoveryRepository, FinancialDataProvider
 from discovery.pipeline import DiscoveryPipeline
 from discovery.steps.base import DiscoveryStep
@@ -34,20 +34,20 @@ from discovery.steps.persist import PersistResultsStep
 from discovery.steps.rank import RankCandidatesStep
 from discovery.steps.score import ScoreCandidatesStep
 from discovery.steps.screen import ScreenCandidatesStep
-from interfaces import DataCollector, ResearchRepository
 from log_setup import configure_logging
 from models import RunStatus
 from notifiers.telegram import TelegramNotifier
-from pipeline import Pipeline
 from providers.fmp import FmpClient
 from providers.sec_edgar import SecEdgarClient
 from renderers.html import HtmlReportRenderer
-from steps.analyze import AnalyzeCompaniesStep
-from steps.base import Step
-from steps.collect import CollectDataStep
-from steps.notify import NotifyStep
-from steps.report import RenderReportStep
-from steps.synthesize import SynthesizePortfolioStep
+from research.interfaces import DataCollector, ResearchRepository
+from research.pipeline import Pipeline
+from research.steps.analyze import AnalyzeCompaniesStep
+from research.steps.base import Step
+from research.steps.collect import CollectDataStep
+from research.steps.notify import NotifyStep
+from research.steps.report import RenderReportStep
+from research.steps.synthesize import SynthesizePortfolioStep
 
 logger = logging.getLogger("stocklens")
 

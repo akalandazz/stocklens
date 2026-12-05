@@ -8,8 +8,8 @@ import feedparser
 import httpx
 
 from collectors.common import is_http_url, source_id
-from interfaces import DataCollector
-from models import CollectedData, SourceReference
+from research.interfaces import DataCollector
+from research.models import CollectedData, SourceReference
 
 logger = logging.getLogger(__name__)
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from interfaces import Notifier
-from steps.base import RunContext, Step
+from research.interfaces import Notifier
+from research.steps.base import RunContext, Step
 
 
 class NotifyStep(Step):
