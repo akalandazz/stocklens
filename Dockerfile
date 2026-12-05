@@ -3,7 +3,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY pyproject.toml README.md alembic.ini ./
+COPY pyproject.toml README.md alembic.ini config.yml ./
 COPY main.py pipeline.py interfaces.py config.py log_setup.py models.py ./
 COPY ai ./ai
 COPY collectors ./collectors

@@ -13,14 +13,14 @@ pytest tests/unit/test_steps.py                  # one file
 pytest tests/unit/test_steps.py::test_name       # one test
 ruff check .                       # lint (E, F, I, UP, B; line length 100)
 ruff format .
-alembic upgrade head               # apply migrations (needs DATABASE_URL)
+alembic upgrade head               # apply migrations (needs DATABASE_URL in the environment)
 python main.py                     # one research run; exit code 1 if the run FAILED
 docker compose up --build -d       # Postgres + one run in a container
 ```
 
 The PostgreSQL integration test (`tests/integration/`) is skipped unless `TEST_DATABASE_URL` points to an isolated database. Unit tests use fakes from `tests/unit/fakes.py` and never call external services.
 
-Configuration is env vars only (`config.py` `Settings`, see `.env.example`). `ANALYSIS_PROVIDER` is `ollama` (default), `anthropic` or `deepseek`.
+Configuration (`config.py` `Settings`): secrets only in `.env` (`.env.example`; the list is `SECRET_FIELDS`), everything else in the nested `config.yml` (path override `STOCKLENS_CONFIG`). `Settings` fields and env var names stay flat (`ANALYSIS_PROVIDER`); `YAML_PATHS` maps each YAML path (`ai.provider`) to its field. Priority: env vars > `.env` > `config.yml` > defaults. The YAML source rejects secrets and unknown keys, so a new setting needs a `Settings` field and a `YAML_PATHS` entry before it can go in `config.yml` (a test checks every non-secret field has one). Unit tests never read the repo's `config.yml` (`tests/unit/conftest.py`). `ai.provider` is `ollama` (default), `anthropic` or `deepseek`.
 
 ## Architecture
 
@@ -48,7 +48,7 @@ Step order: `CollectDataStep` → `AnalyzeCompaniesStep` → `SynthesizePortfoli
 
 ### Persistence and rendering
 - `db/tables.py` + `db/repository.py` (`PostgresRepository`); schema changes need a new Alembic migration in `db/migrations/versions/`.
-- `renderers/html.py` fills `renderers/templates/report.html` (shipped as package data) and writes to `REPORT_DIR`.
+- `renderers/html.py` fills `renderers/templates/report.html` (shipped as package data) and writes to `app.output.report_dir`.
 
 ## Packaging gotcha
 New top-level modules or packages must be added to both `pyproject.toml` (`[tool.setuptools] py-modules` / `packages`) and the explicit `COPY` lines in `Dockerfile`. Otherwise the installed package or container won't include them.
