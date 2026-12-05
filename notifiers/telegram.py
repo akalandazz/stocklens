@@ -11,8 +11,8 @@ class TelegramNotifier(Notifier):
         self._timeout = timeout_seconds
 
     def send(self, report: PortfolioReport, html_path: str) -> None:
-        succeeded = [result.ticker for result in report.companies if result.status == "completed"]
-        failed = [result.ticker for result in report.companies if result.status != "completed"]
+        succeeded = [result.ticker for result in report.companies if result.completed]
+        failed = [result.ticker for result in report.companies if not result.completed]
         message = (
             f"StockLens daily research ({report.generated_at:%Y-%m-%d})\n"
             f"Completed: {', '.join(succeeded) or 'none'}\n"

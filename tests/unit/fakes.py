@@ -16,6 +16,7 @@ from models import (
     CompanyResult,
     CompanySnapshot,
     PipelineRun,
+    PortfolioAssessment,
     PortfolioReport,
     ResearchBundle,
     SourcedClaim,
@@ -80,16 +81,11 @@ class FakeSynthesizer(PortfolioSynthesizer):
         self._claim_source = claim_source
         self._error = error
 
-    def synthesize(
-        self, run_id: UUID, results: list[CompanyResult], investment_horizon: str
-    ) -> PortfolioReport:
+    def synthesize(self, results: list[CompanyResult]) -> PortfolioAssessment:
         self.calls.append(list(results))
         if self._error is not None:
             raise self._error
-        return PortfolioReport(
-            run_id=run_id,
-            investment_horizon=investment_horizon,
-            companies=results,
+        return PortfolioAssessment(
             comparative_assessment=[
                 SourcedClaim(text="Qualitative comparison.", source_ids=[self._claim_source])
             ],

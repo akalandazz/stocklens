@@ -7,22 +7,20 @@ import json
 import logging
 import time
 from typing import Any
-from uuid import UUID
 
 from ai.clients.base import LLMClient
 from interfaces import CompanyAnalyst, PortfolioSynthesizer
-from models import CompanyAnalysis, CompanyResult, PortfolioReport, ResearchBundle, SourcedClaim
+from models import (
+    CompanyAnalysis,
+    CompanyResult,
+    PortfolioAssessment,
+    ResearchBundle,
+    SourcedClaim,
+)
 
 logger = logging.getLogger(__name__)
 
-CLAIM_SECTIONS = (
-    "business_model",
-    "robotics_exposure",
-    "competitive_advantages",
-    "growth_catalysts",
-    "risks",
-    "recent_developments",
-)
+CLAIM_SECTIONS = CompanyAnalysis.CLAIM_SECTIONS
 # Structured outputs require every object to set additionalProperties: false. That also
 # guarantees the model cannot return extra keys (such as "ticker") that would collide with
 # the fields set in code when building CompanyAnalysis.
@@ -123,15 +121,9 @@ class LLMAnalyst(CompanyAnalyst, PortfolioSynthesizer):
             ticker=snapshot.ticker,
             company_name=snapshot.company_name,
             **raw,
-            sources=[],
         )
 
-    def synthesize(
-        self,
-        run_id: UUID,
-        results: list[CompanyResult],
-        investment_horizon: str,
-    ) -> PortfolioReport:
+    def synthesize(self, results: list[CompanyResult]) -> PortfolioAssessment:
         comparison_data = [
             {
                 "ticker": result.ticker,
@@ -141,9 +133,10 @@ class LLMAnalyst(CompanyAnalyst, PortfolioSynthesizer):
             for result in results
             if result.analysis and result.snapshot
         ]
-        unavailable = [result.ticker for result in results if result.status != "completed"]
+        unavailable = [result.ticker for result in results if not result.completed]
         prompt = (
-            f"Compare these companies for an investment horizon of {investment_horizon} years. "
+            "Compare these companies for an investment horizon of "
+            f"{self._investment_horizon} years. "
             "Assess financial health, growth potential, valuation, competitive positioning, and "
             "execution risk using only supplied figures and cited research. Explain trade-offs and "
             "uncertainty transparently; do not invent facts, provide fabricated scores, or suggest "
@@ -157,10 +150,7 @@ class LLMAnalyst(CompanyAnalyst, PortfolioSynthesizer):
             f"Unavailable analyses: {unavailable}"
         )
         raw = self._call("portfolio", PORTFOLIO_SCHEMA, prompt)
-        return PortfolioReport(
-            run_id=run_id,
-            investment_horizon=investment_horizon,
-            companies=results,
+        return PortfolioAssessment(
             comparative_assessment=[
                 SourcedClaim.model_validate(claim) for claim in raw["comparative_assessment"]
             ],

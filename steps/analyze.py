@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from interfaces import CompanyAnalyst, ResearchRepository
-from models import CompanyResult
+from models import CompanyResult, CompanyStatus
 from steps.base import RunContext, Step
 from steps.common import record_company_failure
 from steps.validation import validate_analysis
@@ -32,5 +32,8 @@ class AnalyzeCompaniesStep(Step):
                 record_company_failure(ctx, self._repository, ticker, exc, bundle.snapshot)
                 continue
             ctx.results[ticker] = CompanyResult(
-                ticker=ticker, snapshot=bundle.snapshot, analysis=analysis, status="completed"
+                ticker=ticker,
+                snapshot=bundle.snapshot,
+                analysis=analysis,
+                status=CompanyStatus.COMPLETED,
             )

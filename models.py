@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,6 +16,11 @@ class RunStatus(StrEnum):
     RUNNING = "running"
     COMPLETED = "completed"
     PARTIAL = "partial"
+    FAILED = "failed"
+
+
+class CompanyStatus(StrEnum):
+    COMPLETED = "completed"
     FAILED = "failed"
 
 
@@ -84,6 +89,16 @@ class SourcedClaim(ResearchModel):
 
 
 class CompanyAnalysis(ResearchModel):
+    # The required claim sections, in report order. The single list every module uses.
+    CLAIM_SECTIONS: ClassVar[tuple[str, ...]] = (
+        "business_model",
+        "robotics_exposure",
+        "competitive_advantages",
+        "growth_catalysts",
+        "risks",
+        "recent_developments",
+    )
+
     ticker: str
     company_name: str
     generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -94,7 +109,11 @@ class CompanyAnalysis(ResearchModel):
     risks: list[SourcedClaim]
     recent_developments: list[SourcedClaim]
     limitations: list[str] = Field(default_factory=list)
-    sources: list[SourceReference]
+    # Filled in by the pipeline from the collected evidence; analysts leave it empty.
+    sources: list[SourceReference] = Field(default_factory=list)
+
+    def all_claims(self) -> list[SourcedClaim]:
+        return [claim for section in self.CLAIM_SECTIONS for claim in getattr(self, section)]
 
 
 class CompanyResult(ResearchModel):
@@ -102,7 +121,18 @@ class CompanyResult(ResearchModel):
     snapshot: CompanySnapshot | None = None
     analysis: CompanyAnalysis | None = None
     error: str | None = None
-    status: str
+    status: CompanyStatus
+
+    @property
+    def completed(self) -> bool:
+        return self.status == CompanyStatus.COMPLETED
+
+
+class PortfolioAssessment(ResearchModel):
+    """What a PortfolioSynthesizer produces; the pipeline builds the report around it."""
+
+    comparative_assessment: list[SourcedClaim] = Field(default_factory=list)
+    caveats: list[str] = Field(default_factory=list)
 
 
 class PortfolioReport(ResearchModel):

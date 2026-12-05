@@ -55,7 +55,7 @@ class Pipeline:
 
     def _finish(self, ctx: RunContext, failed_step: str | None) -> None:
         results = ctx.ordered_results()
-        completed = [result.ticker for result in results if result.status == "completed"]
+        completed = [result.ticker for result in results if result.completed]
         failed = [ticker for ticker in ctx.tickers if ticker not in completed]
         if failed_step is not None or not completed:
             ctx.run.status = RunStatus.FAILED

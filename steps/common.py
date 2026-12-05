@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 
 from interfaces import ResearchRepository
-from models import CompanyResult, CompanySnapshot
+from models import CompanyResult, CompanySnapshot, CompanyStatus
 from steps.base import RunContext
 
 logger = logging.getLogger(__name__)
@@ -25,5 +25,5 @@ def record_company_failure(
     except Exception:
         logger.exception("Could not persist company failure", extra=context)
     ctx.results[ticker] = CompanyResult(
-        ticker=ticker, snapshot=snapshot, error=error, status="failed"
+        ticker=ticker, snapshot=snapshot, error=error, status=CompanyStatus.FAILED
     )

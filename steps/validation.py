@@ -30,32 +30,35 @@ def validate_qualitative_claims(claims: list[SourcedClaim], company_names: list[
             )
 
 
+def collected_sources(bundle: ResearchBundle) -> list[SourceReference]:
+    """Every source the collectors found for one company, news items included."""
+    source_by_id = {source.id: source for source in bundle.snapshot.sources + bundle.filings}
+    for item in bundle.news:
+        source_by_id[item.source_id] = SourceReference(
+            id=item.source_id,
+            url=item.url,
+            title=item.title,
+            source_type="news",
+            published_at=item.published_at,
+        )
+    return list(source_by_id.values())
+
+
 def validate_analysis(analysis: CompanyAnalysis, bundle: ResearchBundle) -> CompanyAnalysis:
+    """Check the analysis against the collected evidence and return it with the collected
+    source records attached."""
     if analysis.ticker.casefold() != bundle.snapshot.ticker.casefold():
         raise AnalysisValidationError("Analysis ticker does not match the collected snapshot")
     if analysis.company_name.casefold() != bundle.snapshot.company_name.casefold():
         raise AnalysisValidationError("Analysis company name does not match the collected snapshot")
-    known_source_ids = {source.id for source in bundle.snapshot.sources + bundle.filings}
-    known_source_ids.update(item.source_id for item in bundle.news)
+    sources = collected_sources(bundle)
+    known_source_ids = {source.id for source in sources}
     if not known_source_ids:
         raise AnalysisValidationError("No source references were collected for this company")
-    claims = (
-        analysis.business_model
-        + analysis.robotics_exposure
-        + analysis.competitive_advantages
-        + analysis.growth_catalysts
-        + analysis.risks
-        + analysis.recent_developments
-    )
-    required_sections = (
-        "business_model",
-        "robotics_exposure",
-        "competitive_advantages",
-        "growth_catalysts",
-        "risks",
-        "recent_developments",
-    )
-    missing_sections = [section for section in required_sections if not getattr(analysis, section)]
+    claims = analysis.all_claims()
+    missing_sections = [
+        section for section in CompanyAnalysis.CLAIM_SECTIONS if not getattr(analysis, section)
+    ]
     if missing_sections:
         raise AnalysisValidationError(
             "Analysis is missing required coverage: " + ", ".join(missing_sections)
@@ -71,17 +74,7 @@ def validate_analysis(analysis: CompanyAnalysis, bundle: ResearchBundle) -> Comp
                 f"Analysis cites unknown sources for {analysis.ticker}: "
                 f"{', '.join(sorted(unknown))}"
             )
-    source_by_id = {source.id: source for source in bundle.snapshot.sources + bundle.filings}
-    for item in bundle.news:
-        source_by_id[item.source_id] = SourceReference(
-            id=item.source_id,
-            url=item.url,
-            title=item.title,
-            source_type="news",
-            published_at=item.published_at,
-        )
-    source_records = list(source_by_id.values())
-    return analysis.model_copy(update={"sources": source_records})
+    return analysis.model_copy(update={"sources": sources})
 
 
 def validate_portfolio_citations(

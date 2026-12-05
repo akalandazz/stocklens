@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 
 from interfaces import PortfolioSynthesizer
-from models import PortfolioReport
+from models import PortfolioAssessment, PortfolioReport
 from steps.base import RunContext, Step
 from steps.validation import validate_portfolio_citations
 
@@ -28,28 +28,30 @@ class SynthesizePortfolioStep(Step):
         caveats = [
             f"Analysis unavailable for {result.ticker}; exclude it from comparative conclusions."
             for result in results
-            if result.status != "completed"
+            if not result.completed
         ]
-        if not any(result.status == "completed" for result in results):
+        if not any(result.completed for result in results):
             caveats.append("No company analysis completed; no investment comparison is available.")
-            ctx.report = self._empty_report(ctx, caveats)
+            ctx.report = self._report(ctx, PortfolioAssessment(), caveats)
             return
         try:
-            report = self._synthesizer.synthesize(ctx.run.id, results, self._horizon)
-            validate_portfolio_citations(report.comparative_assessment, results)
+            assessment = self._synthesizer.synthesize(results)
+            validate_portfolio_citations(assessment.comparative_assessment, results)
         except Exception as exc:
             logger.exception("Portfolio synthesis failed", extra={"run_id": str(ctx.run.id)})
             message = f"Portfolio synthesis unavailable: {type(exc).__name__}: {exc}"
             ctx.issues.append(message)
-            ctx.report = self._empty_report(ctx, caveats + [message])
+            ctx.report = self._report(ctx, PortfolioAssessment(), caveats + [message])
             return
-        report.caveats = list(dict.fromkeys(report.caveats + caveats))
-        ctx.report = report
+        ctx.report = self._report(ctx, assessment, caveats)
 
-    def _empty_report(self, ctx: RunContext, caveats: list[str]) -> PortfolioReport:
+    def _report(
+        self, ctx: RunContext, assessment: PortfolioAssessment, caveats: list[str]
+    ) -> PortfolioReport:
         return PortfolioReport(
             run_id=ctx.run.id,
             investment_horizon=self._horizon,
             companies=ctx.ordered_results(),
-            caveats=caveats,
+            comparative_assessment=assessment.comparative_assessment,
+            caveats=list(dict.fromkeys(assessment.caveats + caveats)),
         )

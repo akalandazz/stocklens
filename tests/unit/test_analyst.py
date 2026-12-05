@@ -1,5 +1,4 @@
 from typing import Any, ClassVar
-from uuid import uuid4
 
 from ai.agents.analyst import PORTFOLIO_SCHEMA, SYSTEM_PROMPT, LLMAnalyst
 from ai.clients.base import LLMClient
@@ -28,7 +27,7 @@ def test_synthesize_sends_portfolio_schema_and_returns_model_claims() -> None:
     )
     results = [CompanyResult(ticker="FAIL", status="failed", error="boom")]
 
-    report = LLMAnalyst(client, "1-3").synthesize(uuid4(), results, "2-4")
+    report = LLMAnalyst(client, "2-4").synthesize(results)
 
     ((system, prompt, schema),) = client.calls
     assert system == SYSTEM_PROMPT

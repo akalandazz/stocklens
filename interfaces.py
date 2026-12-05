@@ -15,6 +15,7 @@ from models import (
     CompanyResult,
     CompanySnapshot,
     PipelineRun,
+    PortfolioAssessment,
     PortfolioReport,
     ResearchBundle,
 )
@@ -32,15 +33,16 @@ class DataCollector(ABC):
 class CompanyAnalyst(ABC):
     @abstractmethod
     def analyze(self, bundle: ResearchBundle) -> CompanyAnalysis:
-        """Produce a sourced, qualitative analysis of one company."""
+        """Produce a sourced, qualitative analysis of one company. Leave ``sources`` empty:
+        the pipeline validates the citations and attaches the source records."""
 
 
 class PortfolioSynthesizer(ABC):
     @abstractmethod
-    def synthesize(
-        self, run_id: UUID, results: list[CompanyResult], investment_horizon: str
-    ) -> PortfolioReport:
-        """Compare the successfully analysed companies. Called only when there is at least one."""
+    def synthesize(self, results: list[CompanyResult]) -> PortfolioAssessment:
+        """Compare the companies; ``results`` includes failed ones so they can be named as
+        limitations. Called only when at least one company completed. The pipeline builds
+        the report around the returned assessment."""
 
 
 class ResearchRepository(ABC):
