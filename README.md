@@ -4,6 +4,8 @@ A source-grounded research pipeline for configurable robotics and Physical AI eq
 
 ## Architecture
 
+Contributors and coding agents: the rules for changing this code are in [AGENTS.md](AGENTS.md).
+
 ```text
 main.py                Entry point: builds the pipeline from settings, runs it once
 pipeline.py            Pipeline: runs the steps in order and records the run
