@@ -1,7 +1,8 @@
 """StockLens entry point: build a pipeline from settings and run it once.
 
-``python main.py`` runs the research pipeline; ``python main.py discover`` runs the growth
-stock discovery pipeline. Schedule repeated runs outside the application.
+``python main.py`` (or ``python main.py discover``) runs the growth stock discovery pipeline;
+``python main.py research`` runs the research pipeline. Schedule repeated runs outside the
+application.
 """
 
 from __future__ import annotations
@@ -254,15 +255,15 @@ def main(argv: list[str] | None = None) -> int:
         "command",
         nargs="?",
         choices=("research", "discover"),
-        default="research",
-        help="research (default): cited company research; discover: growth stock screen",
+        default="discover",
+        help="discover (default): growth stock screen; research: cited company research",
     )
     args = parser.parse_args(argv)
     settings = Settings()
     configure_logging(settings.log_level)
-    if args.command == "discover":
-        return run_discovery(settings)
-    return run_research(settings)
+    if args.command == "research":
+        return run_research(settings)
+    return run_discovery(settings)
 
 
 if __name__ == "__main__":

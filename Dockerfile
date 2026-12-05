@@ -19,5 +19,5 @@ COPY renderers ./renderers
 COPY research ./research
 COPY sources ./sources
 RUN pip install --no-cache-dir --no-deps .
-# One research run, then exit. Schedule the container to repeat it.
-CMD ["sh", "-c", "alembic upgrade head && python main.py"]
+# One growth discovery run (the default command), then exit. Schedule the container to repeat it.
+CMD ["sh", "-c", "alembic upgrade head && python main.py discover"]

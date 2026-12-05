@@ -7,7 +7,7 @@ A source-grounded research pipeline for configurable robotics and Physical AI eq
 Contributors and coding agents: the rules for changing this code are in [AGENTS.md](AGENTS.md).
 
 ```text
-main.py                Entry point: `python main.py [research|discover]`, one run, then exit
+main.py                Entry point: `python main.py [discover|research]` (discover by default), one run, then exit
 models.py              Base model and RunStatus shared by research and discovery
 core/
   pipeline.py           Step contract and rules, step runner and run-status rule for both run types
@@ -81,10 +81,10 @@ Tickers are processed one after another. A ticker that fails is kept as an expli
    docker compose up --build -d
    ```
 
-   The application container waits for PostgreSQL, runs Alembic migrations, executes one research run, and exits (exit code 1 if the run failed). The application has no scheduler: to run it daily, schedule `docker compose run --rm research` with Windows Task Scheduler or cron.
-4. Reports are written to `.\reports`. View application logs with `docker compose logs -f research`.
+   The application container waits for PostgreSQL, runs Alembic migrations, executes one growth discovery run, and exits (exit code 1 if the run failed). The research run is started on request with `docker compose run --rm research`. The application has no scheduler: to run either daily, schedule `docker compose run --rm discover` or `docker compose run --rm research` with Windows Task Scheduler or cron.
+4. Reports are written to `.\reports`. View application logs with `docker compose logs -f discover`.
 
-For local development, create a Python 3.11+ virtual environment, install `pip install -e ".[dev]"`, start PostgreSQL, then run `alembic upgrade head` followed by `python main.py` from the repository root.
+For local development, create a Python 3.11+ virtual environment, install `pip install -e ".[dev]"`, start PostgreSQL, then run `alembic upgrade head` followed by `python main.py` (growth discovery, the default) or `python main.py research` from the repository root.
 
 ## Configuration
 
@@ -94,7 +94,7 @@ Secrets live only in `.env` (see `.env.example`): `DATABASE_URL`, `POSTGRES_PASS
 
 ## Growth stock discovery
 
-`python main.py discover` (or `docker compose run --rm discover`) runs one discovery screen and exits; exit code 1 means the run failed. It shares no business code with the research pipeline: only the database, the base models and the step runner in `core/`. The nine steps are: discover companies per theme (FMP company screener), filter the universe (exchange, market cap, average dollar volume, theme match), collect fundamentals (FMP statements, SEC EDGAR verification), normalize them, calculate growth metrics, screen, score, rank and persist. When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, an optional last step sends a plain-text digest to the chat: counts per status, the top `discovery.notify.top_n` ranked candidates (score and data coverage) and the failed symbols. If Telegram fails, the run is marked partial; candidates are already saved by then.
+`python main.py discover`, or plain `python main.py` (or `docker compose run --rm discover`), runs one discovery screen and exits; exit code 1 means the run failed. It shares no business code with the research pipeline: only the database, the base models and the step runner in `core/`. The nine steps are: discover companies per theme (FMP company screener), filter the universe (exchange, market cap, average dollar volume, theme match), collect fundamentals (FMP statements, SEC EDGAR verification), normalize them, calculate growth metrics, screen, score, rank and persist. When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, an optional last step sends a plain-text digest to the chat: counts per status, the top `discovery.notify.top_n` ranked candidates (score and data coverage) and the failed symbols. If Telegram fails, the run is marked partial; candidates are already saved by then.
 
 - Every number comes from provider data and is calculated in Python with `Decimal`; missing values stay missing. No LLM is involved.
 - Hard filters (`discovery.filters`) reject a company and store the reason. Soft preferences (`discovery.preferences`) are recorded per company but never reject it; negative earnings or free cash flow are not rejected.

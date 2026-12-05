@@ -7,12 +7,12 @@ enforces it. If a change needs to break a rule, stop and ask instead of working 
 ## 1. What StockLens is
 
 A source-grounded research pipeline for robotics / Physical AI equities. One invocation of
-`python main.py` is one **run**: collect data per ticker → an LLM writes a cited, qualitative
+`python main.py research` is one **run**: collect data per ticker → an LLM writes a cited, qualitative
 analysis → validate it → build a portfolio comparison → render an HTML report → store
 everything in PostgreSQL → optionally notify Telegram. Then the process exits. Repetition is
 scheduled outside the app (cron, container scheduler).
 
-`python main.py discover` is a second run type: the **growth stock discovery engine**
+`python main.py discover` (the default: plain `python main.py` runs it) is a second run type: the **growth stock discovery engine**
 (`discovery/`, `sources/discovery/`, `db/discovery_repository.py`). It screens NYSE/NASDAQ companies by
 theme and scores them deterministically. Both run types are built in the same architectural
 style and follow the same rules (section 3); they share no business code. See section 3.1 for
@@ -346,8 +346,8 @@ pytest tests/unit/test_research_steps.py::test_name  # one test
 ruff check .
 ruff format .
 alembic upgrade head                          # needs DATABASE_URL
-python main.py                                # one research run; exit code 1 if FAILED
-python main.py discover                       # one growth discovery run (needs FMP_API_KEY)
+python main.py                                # one growth discovery run (default; needs FMP_API_KEY)
+python main.py research                       # one research run; exit code 1 if FAILED
 docker compose up --build -d                  # Postgres + one run in a container
 ```
 

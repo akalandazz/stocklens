@@ -114,3 +114,23 @@ def test_discovery_without_verification_needs_no_sec_user_agent() -> None:
 def test_an_unknown_command_is_rejected() -> None:
     with pytest.raises(SystemExit):
         main(["bogus"])
+
+
+def test_no_command_runs_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr("main.Settings", lambda: _discovery_settings())
+    monkeypatch.setattr("main.run_discovery", lambda settings: calls.append("discover") or 0)
+    monkeypatch.setattr("main.run_research", lambda settings: calls.append("research") or 0)
+
+    assert main([]) == 0
+    assert calls == ["discover"]
+
+
+def test_research_command_runs_research(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr("main.Settings", lambda: _discovery_settings())
+    monkeypatch.setattr("main.run_discovery", lambda settings: calls.append("discover") or 0)
+    monkeypatch.setattr("main.run_research", lambda settings: calls.append("research") or 0)
+
+    assert main(["research"]) == 0
+    assert calls == ["research"]
