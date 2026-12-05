@@ -33,7 +33,7 @@ ai:
 research:
   universe:
     tickers:
-      - ISRG
+      - ANT
 
   investment:
     horizon_years: "1-3"
