@@ -17,6 +17,7 @@ services:
       retries: 10
   research:
     build: .
+    # Secrets only; everything else comes from config.yml.
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://stocklens:${POSTGRES_PASSWORD:-stocklens}@db:5432/stocklens
@@ -29,6 +30,8 @@ services:
         condition: service_healthy
     volumes:
       - ./reports:/app/reports
+      # Non-secret settings; edit without rebuilding the image.
+      - ./config.yml:/app/config.yml:ro
     # One run per start; schedule `docker compose run --rm research` for repeated runs.
     restart: "no"
 

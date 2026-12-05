@@ -1,0 +1,73 @@
+# StockLens configuration
+# Non-secret settings only.
+# API keys, DATABASE_URL, Telegram token and chat ID belong in .env.
+# Environment variables override YAML values (e.g. ANALYSIS_PROVIDER).
+
+# --------------------------------------------------
+# AI / LLM
+# --------------------------------------------------
+ai:
+  provider: deepseek  # ollama | anthropic | deepseek
+
+  providers:
+    ollama:
+      base_url: http://localhost:11434
+      model: qwen3:latest
+      num_ctx: 32768
+      think: false
+      timeout_seconds: 1800
+
+    anthropic:
+      model: claude-opus-5-5
+      timeout_seconds: 600
+
+    deepseek:
+      base_url: https://api.deepseek.com
+      model: deepseek-flash
+      thinking: false
+      timeout_seconds: 600
+
+# --------------------------------------------------
+# Research
+# --------------------------------------------------
+research:
+  universe:
+    tickers:
+      - ISRG
+
+  investment:
+    horizon_years: "1-3"
+
+# --------------------------------------------------
+# Data collection
+# --------------------------------------------------
+data:
+  sources:
+    sec:
+      # SEC requires a contact address in the User-Agent.
+      # Prefer SEC_USER_AGENT in .env.
+      user_agent: StockLens Research contact@example.com
+
+    rss:
+      feeds:
+        - https://techcrunch.com/category/robotics/feed/
+        - https://spectrum.ieee.org/feeds/topic/robotics.rss
+        - https://www.sec.gov/news/pressreleases.rss
+
+  collection:
+    news_max_age_days: 30
+    request_timeout_seconds: 30
+
+  freshness:
+    stale_data_hours: 4320
+    market_data_stale_hours: 72
+
+# --------------------------------------------------
+# Application
+# --------------------------------------------------
+app:
+  output:
+    report_dir: reports
+
+  logging:
+    level: INFO
