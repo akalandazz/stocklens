@@ -33,7 +33,8 @@ ai:
 research:
   universe:
     tickers:
-      - ANT
+      - PLTR
+      - LMT
 
   investment:
     horizon_years: "1-3"
