@@ -4,8 +4,8 @@ from pathlib import Path
 from string import Template
 from urllib.parse import urlsplit
 
-from interfaces import ReportRenderer
-from models import CompanyResult, PortfolioReport, SourcedClaim
+from research.interfaces import ReportRenderer
+from research.models import CompanyResult, PortfolioReport, SourcedClaim
 
 # The page layout and styles. Values are HTML-escaped before they are substituted.
 _PAGE = Template((Path(__file__).parent / "templates" / "report.html").read_text(encoding="utf-8"))

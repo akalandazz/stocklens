@@ -6,8 +6,8 @@ from typing import Any, ClassVar
 
 import httpx
 
-from ai.clients.base import LLMClient, LLMResponseError
 from ai.clients.streaming import StreamLogger
+from research.interfaces import LLMClient, LLMResponseError
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +48,7 @@ class DeepSeekClient(LLMClient):
     def __init__(
         self,
         api_key: str,
+        *,
         model: str,
         timeout_seconds: float,
         base_url: str = "https://api.deepseek.com",

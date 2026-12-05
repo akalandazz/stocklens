@@ -6,8 +6,8 @@ from typing import Any, ClassVar
 
 import httpx
 
-from ai.clients.base import LLMClient, LLMResponseError
 from ai.clients.streaming import StreamLogger
+from research.interfaces import LLMClient, LLMResponseError
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +19,7 @@ class OllamaClient(LLMClient):
 
     def __init__(
         self,
+        *,
         base_url: str,
         model: str,
         timeout_seconds: float,

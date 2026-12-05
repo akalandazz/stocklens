@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ def _clear_provider_env(monkeypatch) -> None:
         "LOG_LEVEL",
         "TELEGRAM_BOT_TOKEN",
         "TELEGRAM_CHAT_ID",
+        "FMP_API_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -166,3 +168,33 @@ def test_repository_config_file_sets_every_yaml_path(monkeypatch) -> None:
     assert settings.ticker_list
     leaf_paths = {keys for keys, _ in _leaves(yaml.safe_load(path.read_text(encoding="utf-8")))}
     assert leaf_paths == set(YAML_PATHS)
+
+
+def test_discovery_weights_must_sum_to_100() -> None:
+    with pytest.raises(ValidationError, match="must sum to 100, not 101"):
+        _settings(discovery_weight_dilution=6)
+
+
+def test_discovery_settings_are_read_from_the_yaml_file(monkeypatch, tmp_path) -> None:
+    _write_config(
+        monkeypatch,
+        tmp_path,
+        "discovery:\n"
+        "  universe:\n"
+        "    themes:\n"
+        "      - name: robotics\n"
+        "        industries: [Industrial - Machinery]\n"
+        "        include_symbols: [rok]\n"
+        "  scoring:\n"
+        "    min_coverage: 0.75\n",
+    )
+
+    settings = _settings()
+
+    assert settings.discovery_min_coverage == Decimal("0.75")
+    assert settings.discovery_themes[0].include_symbols == ["ROK"]
+
+
+def test_a_discovery_theme_without_criteria_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        _settings(discovery_themes=[{"name": "empty"}])

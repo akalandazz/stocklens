@@ -33,7 +33,8 @@ ai:
 research:
   universe:
     tickers:
-      - ANT
+      - PLTR
+      - LMT
 
   investment:
     horizon_years: "1-3"
@@ -71,3 +72,104 @@ app:
 
   logging:
     level: INFO
+
+# --------------------------------------------------
+# Growth stock discovery (python main.py discover)
+# Strategy: balanced growth, 1-3 year horizon. Screening output only,
+# not investment advice. Ratios are fractions: 0.10 means 10%.
+# Needs FMP_API_KEY in .env and a real SEC User-Agent (data.sources.sec.user_agent).
+# --------------------------------------------------
+discovery:
+  providers:
+    fundamentals: fmp      # universe, profiles, market data and statements
+    verification: sec      # sec | none: cross-check annual revenue and filing dates
+    fmp:
+      base_url: https://financialmodelingprep.com/stable
+
+  universe:
+    exchanges: [NYSE, NASDAQ]
+    # Largest companies (by market cap) kept per theme before filtering.
+    max_companies_per_theme: 25
+    # industries/sectors use FMP's names. When description_keywords is set, a listed
+    # company stays in the theme only if its description mentions one of them.
+    # include_symbols are always added to the theme.
+    #
+    # FMP free (Basic) plan: company-screener returns HTTP 402, so themes have no
+    # industries/sectors (which skips the screener) and list their companies in
+    # include_symbols instead. Configured symbols bypass the keyword test. On a paid plan,
+    # restore the industries lists to screen by industry again:
+    #   ai_semiconductors:     [Semiconductors, Computer Hardware, "Hardware, Equipment & Parts", Communication Equipment]
+    #   robotics_automation:   [Industrial - Machinery, Electrical Equipment & Parts, Medical - Instruments & Supplies, Computer Hardware]
+    #   healthcare_technology: [Medical - Healthcare Information Services, Medical - Devices, Medical - Instruments & Supplies, Medical - Diagnostics & Research]
+    # The free plan also serves financial statements only for a fixed sample of symbols
+    # (others fail with "requires a higher plan"); profiles work for any symbol. Every
+    # include_symbols entry below was checked against FMP on 2026-12-06. Not available on the
+    # free plan: MRVL, MU, QCOM, SMCI, LRCX, AVGO, ARM, ISRG, ROK, TER, SYM, ZBRA, PRCT, AME,
+    # HON, DE, VEEV, ILMN, TDOC, HIMS, TEM, PODD, GEHC, RMD, ABT, MDT, TMO.
+    # On a paid plan, these lists can come back:
+    #   ai_semiconductors:     [NVDA, AMD, MRVL, MU, QCOM, SMCI, LRCX]
+    #   robotics_automation:   [ISRG, ROK, TER, SYM, ZBRA, PRCT, AME]
+    #   healthcare_technology: [VEEV, ILMN, TDOC, HIMS, TEM, PODD, GEHC, RMD]
+    # Free-plan budget is 250 calls/day; one run costs 1 profile + 3 statement calls per
+    # symbol (16 symbols ~ 64 calls).
+    themes:
+      - name: ai_semiconductors
+        industries: []
+        description_keywords: [semiconductor, semiconductors, artificial intelligence, AI, data center, data centers, GPU, GPUs, accelerated computing, networking, chips]
+        include_symbols: [NVDA, AMD, INTC, TSM, CSCO, PLTR]
+      - name: robotics_automation
+        industries: []
+        description_keywords: [robot, robots, robotic, robotics, automation, autonomous, machine vision, motion control]
+        include_symbols: [TSLA, AMZN, GM, RIVN, LMT]
+      - name: healthcare_technology
+        industries: []
+        description_keywords: [digital health, software, telehealth, analytics, robotic, artificial intelligence, AI, genomic, sequencing, platform]
+        include_symbols: [JNJ, MRNA, HCA, PFE]
+
+  # Hard eligibility filters: failing one rejects the company, with the reason stored.
+  filters:
+    min_market_cap_usd: 300000000
+    min_avg_dollar_volume_usd: 1000000
+    min_history_years: 3
+    # Free plan has annual statements only, so the newest filing is the last 10-K/20-F and
+    # can be up to ~13 months old. Use 200 on a paid plan with quarterly_periods > 0.
+    max_filing_age_days: 400
+
+  # Soft growth preferences: recorded per company, never a reason to reject.
+  # Negative earnings or free cash flow are never rejected.
+  preferences:
+    revenue_yoy_min: 0.10
+    revenue_cagr_min: 0.10
+    max_dilution: 0.05
+    max_net_debt_to_ebitda: 3.0
+
+  collection:
+    annual_periods: 5        # 4 are needed for a 3-year CAGR
+    quarterly_periods: 0     # free plan: quarterly statements are not included (8 on a paid plan)
+    # Most eligible companies (largest first) whose statements are fetched per run.
+    batch_size: 40
+
+  normalization:
+    acquisition_revenue_ratio: 0.10   # acquisition spend above this share of revenue is flagged
+    verification_tolerance: 0.02      # largest accepted revenue difference vs SEC
+
+  # Growth score: 100 points. Weights must sum to 100. Changing the thresholds in
+  # discovery/scoring.py needs a new SCORING_VERSION; changing these values changes the
+  # run's config fingerprint.
+  scoring:
+    percentile_weight: 0.4    # share of each component from the peer (theme) percentile
+    min_peer_group_size: 5    # smaller theme groups use absolute thresholds only
+    min_coverage: 0.70        # minimum weighted data coverage to be scored
+    weights:
+      revenue_growth: 20
+      acceleration: 10
+      earnings: 15
+      profitability: 15
+      fcf: 15
+      financial_health: 15
+      dilution: 5
+      consistency: 5
+
+  # Telegram digest, sent when TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set.
+  notify:
+    top_n: 10                 # ranked candidates listed in the message (1-50)

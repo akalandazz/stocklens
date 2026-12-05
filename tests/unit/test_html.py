@@ -1,7 +1,8 @@
 from pathlib import Path
 from uuid import uuid4
 
-from models import (
+from renderers.html import HtmlReportRenderer, _safe_href
+from research.models import (
     CompanyAnalysis,
     CompanyResult,
     CompanySnapshot,
@@ -9,7 +10,6 @@ from models import (
     SourcedClaim,
     SourceReference,
 )
-from renderers.html import HtmlReportRenderer, _safe_href
 
 
 def test_html_report_escapes_claims_and_includes_financial_data(tmp_path) -> None:

@@ -1,6 +1,6 @@
 import pytest
 
-from models import (
+from research.models import (
     CompanyAnalysis,
     CompanyResult,
     CompanySnapshot,
@@ -8,7 +8,7 @@ from models import (
     SourcedClaim,
     SourceReference,
 )
-from steps.validation import (
+from research.steps.validation import (
     AnalysisValidationError,
     validate_analysis,
     validate_portfolio_citations,

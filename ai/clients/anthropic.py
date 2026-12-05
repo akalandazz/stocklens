@@ -5,8 +5,8 @@ from typing import Any, ClassVar
 
 from anthropic import Anthropic
 
-from ai.clients.base import LLMClient, LLMResponseError
 from ai.clients.streaming import StreamLogger
+from research.interfaces import LLMClient, LLMResponseError
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,7 @@ class AnthropicClient(LLMClient):
     def __init__(
         self,
         api_key: str,
+        *,
         model: str,
         timeout_seconds: float,
         client: Anthropic | None = None,

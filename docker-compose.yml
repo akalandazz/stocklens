@@ -17,6 +17,8 @@ services:
       retries: 10
   research:
     build: .
+    # Started only on request: `docker compose run --rm research`.
+    profiles: ["research"]
     # Secrets only; everything else comes from config.yml.
     env_file: .env
     environment:
@@ -32,7 +34,22 @@ services:
       - ./reports:/app/reports
       # Non-secret settings; edit without rebuilding the image.
       - ./config.yml:/app/config.yml:ro
-    # One run per start; schedule `docker compose run --rm research` for repeated runs.
+    command: ["sh", "-c", "alembic upgrade head && python main.py research"]
+    restart: "no"
+  discover:
+    build: .
+    # The default run. One run per start; schedule `docker compose run --rm discover` for
+    # repeated runs.
+    # Secrets only (FMP_API_KEY); everything else comes from config.yml.
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://stocklens:${POSTGRES_PASSWORD:-stocklens}@db:5432/stocklens
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./config.yml:/app/config.yml:ro
+    command: ["sh", "-c", "alembic upgrade head && python main.py discover"]
     restart: "no"
 
 volumes:

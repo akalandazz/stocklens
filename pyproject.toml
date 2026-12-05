@@ -27,8 +27,22 @@ dev = ["pytest>=8,<9", "ruff>=0.9,<1"]
 stocklens-research = "main:main"
 
 [tool.setuptools]
-py-modules = ["main", "pipeline", "interfaces", "config", "log_setup", "models"]
-packages = ["ai", "ai.agents", "ai.clients", "collectors", "db", "notifiers", "renderers", "steps"]
+py-modules = ["main", "config", "log_setup", "models"]
+packages = [
+    "ai",
+    "ai.clients",
+    "core",
+    "db",
+    "discovery",
+    "discovery.steps",
+    "notifiers",
+    "renderers",
+    "research",
+    "research.steps",
+    "sources",
+    "sources.discovery",
+    "sources.research",
+]
 
 [tool.setuptools.package-data]
 renderers = ["templates/*.html"]
